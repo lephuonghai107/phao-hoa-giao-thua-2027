@@ -95,7 +95,8 @@
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
       }
-      #soundBtn {
+      #topBtns { display: flex; gap: 8px; flex: 0 0 auto; }
+      .iconBtn {
         flex: 0 0 auto;
         width: 40px; height: 40px;
         min-height: 40px;
@@ -109,11 +110,14 @@
         pointer-events: auto;
         padding: 0;
       }
-      #soundBtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .iconBtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       #soundBtn .waves { display: none; }
-      #soundBtn.on { color: #ffd36e; }
+      .iconBtn.on { color: #ffd36e; border-color: rgba(255, 205, 110, 0.65); box-shadow: 0 0 14px rgba(255, 180, 60, 0.35); }
       #soundBtn.on .waves { display: block; }
       #soundBtn.on .mute-x { display: none; }
+      #musicBtn.on .music-slash { display: none; }
+      #musicBtn.on svg { animation: noteBob 0.86s ease-in-out infinite alternate; }
+      @keyframes noteBob { from { transform: translateY(0.8px) rotate(-3deg); } to { transform: translateY(-1.2px) rotate(3deg); } }
       button:focus-visible { outline: 2px solid #ffd36e; outline-offset: 2px; }
 
       /* ---------- Banner năm mới ---------- */
@@ -208,12 +212,15 @@
         #fpsPill .shotsWrap { display: none; }
         #countTime { font-size: 23px; }
         #bottom { flex-direction: column; align-items: center; gap: 8px; }
-        #hint { font-size: 11px; padding: 6px 11px; white-space: nowrap; }
+        #hint { font-size: 11px; padding: 6px 11px; max-width: 94vw; }
+        .iconBtn { width: 38px; height: 38px; min-height: 38px; }
+        #topBtns { gap: 6px; }
         #barrageBtn { justify-content: center; min-height: 48px; padding: 11px 22px; font-size: 15px; }
       }
       @media (prefers-reduced-motion: reduce) {
         #countPill.final #countTime { animation: none; }
         #banner.show { animation-duration: 0.01s; }
+        #musicBtn.on svg { animation: none; }
       }
     </style>
   </head>
@@ -232,7 +239,16 @@
         <div id="countSub">00:00 • 01/01/2027 <span class="vnClock">• giờ Việt Nam <span id="vnClock">--:--:--</span></span></div>
       </div>
 
-      <button id="soundBtn" type="button" aria-pressed="false" aria-label="Bật âm thanh pháo hoa" title="Âm thanh">
+      <div id="topBtns">
+      <button id="musicBtn" class="iconBtn" type="button" aria-pressed="false" aria-label="Bật nhạc Happy New Year" title="Nhạc Happy New Year (giai điệu tổng hợp)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 18.5V6l11-2.2V17"></path>
+          <circle cx="6.5" cy="18.5" r="2.5"></circle>
+          <circle cx="17.5" cy="17" r="2.5"></circle>
+          <path class="music-slash" d="M3 3l18 18"></path>
+        </svg>
+      </button>
+      <button id="soundBtn" class="iconBtn" type="button" aria-pressed="false" aria-label="Bật âm thanh pháo hoa" title="Âm thanh pháo hoa">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"></path>
           <path class="waves" d="M15.5 9.5a4 4 0 0 1 0 5"></path>
@@ -241,6 +257,7 @@
           <path class="mute-x" d="m21 9.5-5 5"></path>
         </svg>
       </button>
+      </div>
     </div>
 
     <div id="banner" aria-live="polite">
@@ -249,7 +266,7 @@
     </div>
 
     <div id="bottom">
-      <p id="hint" class="pill">Chạm/click bất cứ đâu để bắn pháo hoa, kéo để bắn liên tục.</p>
+      <p id="hint" class="pill">Chạm/click để bắn pháo hoa, kéo bắn liên tục — bật loa &amp; nhạc Happy New Year ở góc phải trên.</p>
       <button id="barrageBtn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l1.7 5.1 4.6-2.7-2.7 4.6 5.1 1.7-5.1 1.7 2.7 4.6-4.6-2.7L12 19.2l-1.7-5.1-4.6 2.7 2.7-4.6L3.3 10.5l5.1-1.7L5.7 4.2l4.6 2.7zM12 20.6l1 2.4-1-.7-1 .7z"/></svg>
         Bắn loạt pháo lớn
@@ -277,10 +294,13 @@
       var banner = document.getElementById("banner");
       var barrageBtn = document.getElementById("barrageBtn");
       var soundBtn = document.getElementById("soundBtn");
+      var musicBtn = document.getElementById("musicBtn");
 
       var W = 0, H = 0, DPR = 1;
       var particles = [];
       var rockets = [];
+      var comets = []; // pháo quạt mặt đất
+      var waterY = 0; // mặt nước (để vẽ phản chiếu)
       var schedule = []; // {at, x, y, big}
       var shots = 0;
       var quality = 1; // 0.55 .. 1, tự giảm nếu máy yếu để giữ 60 FPS
@@ -305,7 +325,7 @@
         GLOW.push(makeGlow("hsla(48,100%,88%,"));
       })();
       var WHITE = HUES.length;
-      var GOLD = 2, RED = 0, PINK = 9;
+      var GOLD = 2, RED = 0, PINK = 9, ORANGE = 1, GREEN = 3, TEAL = 5, BLUE = 6, PURPLE = 7, MAGENTA = 8;
 
       function makeGlow(prefix) {
         var c = document.createElement("canvas");
@@ -383,7 +403,7 @@
         bctx.beginPath(); bctx.arc(mx + mr * 0.3, my + mr * 0.38, mr * 0.13, 0, 6.2832); bctx.fill();
         bctx.beginPath(); bctx.arc(mx + mr * 0.45, my - mr * 0.45, mr * 0.1, 0, 6.2832); bctx.fill();
 
-        var waterY = H - Math.max(22, H * 0.035);
+        waterY = H - clamp(H * 0.09, 46, 88);
 
         // Dãy núi xa
         bctx.fillStyle = "#10163d";
@@ -505,8 +525,10 @@
       window.addEventListener("resize", resize);
       window.addEventListener("orientationchange", function () { setTimeout(resize, 60); });
 
-      /* ================= Âm thanh tổng hợp (tùy chọn) ================= */
-      var audioOn = false, actx = null, noiseBuf = null, lastBoomAt = 0;
+      /* ================= Âm thanh tổng hợp: phóng vút, nổ bùm, lách tách ================= */
+      var audioOn = false, musicOn = false, actx = null, noiseBuf = null;
+      var sfxGain = null, musicGain = null;
+      var lastBoomAt = 0, lastWhistleAt = 0, lastCrackleAt = 0, lastTickAt = 0, lastFanAt = 0;
       function ensureAudio() {
         if (actx) { if (actx.state === "suspended") actx.resume(); return; }
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -515,45 +537,226 @@
         noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
         var d = noiseBuf.getChannelData(0);
         for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        var comp = actx.createDynamicsCompressor();
+        comp.threshold.value = -18; comp.ratio.value = 8;
+        comp.connect(actx.destination);
+        sfxGain = actx.createGain(); sfxGain.gain.value = 0.9; sfxGain.connect(comp);
+        musicGain = actx.createGain(); musicGain.gain.value = 0.9; musicGain.connect(comp);
       }
+      function noiseSrc() {
+        var src = actx.createBufferSource();
+        src.buffer = noiseBuf;
+        src.loop = true;
+        return src;
+      }
+      // Tiếng phóng vút lên trời
       function playLaunch() {
         if (!audioOn || !actx) return;
+        var now = performance.now();
+        if (now - lastWhistleAt < 75) return;
+        lastWhistleAt = now;
         var t = actx.currentTime;
-        var src = actx.createBufferSource(); src.buffer = noiseBuf;
+        var src = noiseSrc();
         var bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 2.5;
-        bp.frequency.setValueAtTime(500, t);
-        bp.frequency.exponentialRampToValueAtTime(2200, t + 0.45);
+        bp.frequency.setValueAtTime(480, t);
+        bp.frequency.exponentialRampToValueAtTime(2300, t + 0.45);
         var g = actx.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.045, t + 0.12);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-        src.connect(bp); bp.connect(g); g.connect(actx.destination);
-        src.start(t); src.stop(t + 0.55);
+        g.gain.exponentialRampToValueAtTime(0.04, t + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.52);
+        src.connect(bp); bp.connect(g); g.connect(sfxGain);
+        src.start(t); src.stop(t + 0.56);
+        // Tiếng rít mảnh của quả pháo bay lên
+        var osc = actx.createOscillator(); osc.type = "sine";
+        var f0 = rand(520, 720);
+        osc.frequency.setValueAtTime(f0, t);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 2.6, t + 0.5);
+        var og = actx.createGain();
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(0.012, t + 0.15);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        osc.connect(og); og.connect(sfxGain);
+        osc.start(t); osc.stop(t + 0.6);
       }
+      // Tiếng nổ bùm trầm + lách tách sau nổ
       function playBoom(big) {
         if (!audioOn || !actx) return;
         var now = performance.now();
         if (now - lastBoomAt < 80) return;
         lastBoomAt = now;
         var t = actx.currentTime;
-        var src = actx.createBufferSource(); src.buffer = noiseBuf;
+        var src = noiseSrc();
         var lp = actx.createBiquadFilter(); lp.type = "lowpass";
-        lp.frequency.setValueAtTime(big ? 900 : 650, t);
+        lp.frequency.setValueAtTime((big ? 950 : 680) * rand(0.85, 1.2), t);
         lp.frequency.exponentialRampToValueAtTime(55, t + 0.65);
         var g = actx.createGain();
-        g.gain.setValueAtTime(big ? 0.5 : 0.32, t);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
-        src.connect(lp); lp.connect(g); g.connect(actx.destination);
-        src.start(t); src.stop(t + 0.8);
+        g.gain.setValueAtTime(big ? 0.52 : 0.33, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.78);
+        src.connect(lp); lp.connect(g); g.connect(sfxGain);
+        src.start(t); src.stop(t + 0.82);
         var osc = actx.createOscillator(); osc.type = "sine";
-        osc.frequency.setValueAtTime(95, t);
-        osc.frequency.exponentialRampToValueAtTime(34, t + 0.5);
+        osc.frequency.setValueAtTime(big ? 105 : 92, t);
+        osc.frequency.exponentialRampToValueAtTime(33, t + 0.5);
         var og = actx.createGain();
-        og.gain.setValueAtTime(big ? 0.4 : 0.25, t);
+        og.gain.setValueAtTime(big ? 0.42 : 0.26, t);
         og.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-        osc.connect(og); og.connect(actx.destination);
+        osc.connect(og); og.connect(sfxGain);
         osc.start(t); osc.stop(t + 0.6);
+        if (Math.random() < 0.6) playCrackle(rand(0.15, 0.4), big ? 15 : 9, 0.05);
       }
+      // Chuỗi tiếng lách tách nhỏ sau vụ nổ
+      function playCrackle(delay, count, vol) {
+        if (!audioOn || !actx) return;
+        var now = performance.now();
+        if (now - lastCrackleAt < 230) return;
+        lastCrackleAt = now;
+        for (var i = 0; i < count; i++) {
+          tickAt(actx.currentTime + delay + Math.random() * 0.85, vol * rand(0.4, 1));
+        }
+      }
+      function tickAt(t, vol) {
+        var src = noiseSrc();
+        var hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = rand(1600, 3200);
+        var g = actx.createGain();
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + rand(0.03, 0.08));
+        src.connect(hp); hp.connect(g); g.connect(sfxGain);
+        src.start(t, Math.random() * 0.8); src.stop(t + 0.1);
+      }
+      function playTick() {
+        if (!audioOn || !actx) return;
+        var now = performance.now();
+        if (now - lastTickAt < 120) return;
+        lastTickAt = now;
+        tickAt(actx.currentTime, 0.06);
+      }
+      // Tiếng phụt của chùm quạt mặt đất
+      function playFan() {
+        if (!audioOn || !actx) return;
+        var now = performance.now();
+        if (now - lastFanAt < 500) return;
+        lastFanAt = now;
+        var t = actx.currentTime;
+        var src = noiseSrc();
+        var bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.8;
+        bp.frequency.setValueAtTime(350, t);
+        bp.frequency.exponentialRampToValueAtTime(1600, t + 0.35);
+        bp.frequency.exponentialRampToValueAtTime(500, t + 0.8);
+        var g = actx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.09, t + 0.15);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+        src.connect(bp); bp.connect(g); g.connect(sfxGain);
+        src.start(t); src.stop(t + 0.9);
+      }
+
+      /* ---- Nhạc Happy New Year: giai điệu tổng hợp phong cách ABBA (không phải bản thu gốc) ---- */
+      var MUSIC_STEP = 0.215; // nhịp móc đơn
+      var CHORDS = [ // A – E – F#m – D – Bm – E – A – E
+        { root: 45, tones: [57, 61, 64] }, { root: 40, tones: [56, 59, 64] },
+        { root: 42, tones: [57, 61, 66] }, { root: 38, tones: [57, 62, 66] },
+        { root: 47, tones: [59, 62, 66] }, { root: 40, tones: [56, 59, 64] },
+        { root: 45, tones: [57, 61, 64] }, { root: 40, tones: [56, 59, 64] }
+      ];
+      var ARP = [0, 1, 2, 1, 0, 1, 2, 2];
+      var MELODY = { // câu giai điệu ngắn gợi nhớ điệp khúc, 64 bước = 8 ô nhịp
+        0: [76, 3], 3: [73, 2], 5: [71, 3],
+        8: [69, 3], 11: [71, 2], 13: [73, 3],
+        16: [74, 3], 19: [73, 2], 21: [71, 3],
+        24: [69, 5], 29: [66, 3],
+        32: [71, 3], 35: [74, 2], 37: [73, 3],
+        40: [71, 5], 45: [68, 3],
+        48: [69, 3], 51: [73, 2], 53: [76, 3],
+        56: [73, 2], 58: [71, 6]
+      };
+      var musicTimer = null, musicStep = 0, nextNoteTime = 0;
+      function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+      function noteOn(midi, t, dur, type, vol, detune, filterFreq) {
+        var osc = actx.createOscillator();
+        osc.type = type;
+        osc.frequency.value = midiHz(midi);
+        if (detune) osc.detune.value = detune;
+        var g = actx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        if (filterFreq) {
+          var f = actx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filterFreq;
+          osc.connect(f); f.connect(g);
+        } else {
+          osc.connect(g);
+        }
+        g.connect(musicGain);
+        osc.start(t); osc.stop(t + dur + 0.05);
+      }
+      function scheduleMusicStep(step, t) {
+        var bar = Math.floor(step / 8) % 8, s = step % 8;
+        var chord = CHORDS[bar];
+        // Piano rải hợp âm
+        var arpNote = chord.tones[ARP[s]] + 12 + (s === 7 ? 12 : 0);
+        noteOn(arpNote, t, 0.42, "triangle", 0.042);
+        // Bass
+        if (s === 0) noteOn(chord.root, t, 0.85, "sine", 0.13);
+        if (s === 4) noteOn(chord.root + 7, t, 0.6, "sine", 0.08);
+        // Đệm dây mềm đầu ô nhịp
+        if (s === 0) {
+          for (var i = 0; i < chord.tones.length; i++) {
+            noteOn(chord.tones[i], t, MUSIC_STEP * 8 + 0.25, "sawtooth", 0.011, -5, 850);
+            noteOn(chord.tones[i], t, MUSIC_STEP * 8 + 0.25, "sawtooth", 0.011, 5, 850);
+          }
+        }
+        // Shaker nhẹ nhịp lẻ
+        if (s % 2 === 1) {
+          var src = noiseSrc();
+          var hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 6500;
+          var g = actx.createGain();
+          g.gain.setValueAtTime(0.014, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+          src.connect(hp); hp.connect(g); g.connect(musicGain);
+          src.start(t, Math.random() * 0.5); src.stop(t + 0.07);
+        }
+        // Giai điệu chính
+        var mel = MELODY[step % 64];
+        if (mel) {
+          noteOn(mel[0], t, mel[1] * MUSIC_STEP * 0.96, "triangle", 0.125);
+          noteOn(mel[0] + 12, t, mel[1] * MUSIC_STEP * 0.96, "sine", 0.032);
+        }
+      }
+      function musicScheduler() {
+        while (nextNoteTime < actx.currentTime + 0.28) {
+          scheduleMusicStep(musicStep, nextNoteTime);
+          musicStep++;
+          nextNoteTime += MUSIC_STEP;
+        }
+      }
+      function setMusicUI() {
+        musicBtn.classList.toggle("on", musicOn);
+        musicBtn.setAttribute("aria-pressed", String(musicOn));
+        musicBtn.setAttribute("aria-label", musicOn ? "Tắt nhạc Happy New Year" : "Bật nhạc Happy New Year");
+      }
+      function startMusic() {
+        ensureAudio();
+        if (!actx || musicOn) return;
+        musicOn = true;
+        musicStep = 0;
+        nextNoteTime = actx.currentTime + 0.07;
+        musicScheduler();
+        musicTimer = setInterval(musicScheduler, 90);
+        setMusicUI();
+      }
+      function stopMusic() {
+        musicOn = false;
+        if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+        setMusicUI();
+      }
+      musicBtn.addEventListener("click", function () {
+        if (musicOn) { stopMusic(); return; }
+        startMusic();
+        if (musicOn) {
+          launch(W * rand(0.35, 0.65), H * rand(0.2, 0.36), true);
+          groundFan(0.92);
+        }
+      });
       soundBtn.addEventListener("click", function () {
         audioOn = !audioOn;
         if (audioOn) ensureAudio();
@@ -564,13 +767,13 @@
       });
 
       /* ================= Pháo hoa ================= */
-      var MAX_PARTICLES = 950;
+      var MAX_PARTICLES = 1080;
 
       function launch(tx, ty, big) {
         tx = clamp(tx, 24, W - 24);
         ty = clamp(ty, H * 0.06, H - 110);
         var sx = clamp(tx + rand(-70, 70), 16, W - 16);
-        var sy = H - Math.max(26, H * 0.04);
+        var sy = (waterY || H - 30) + 4;
         var dist = Math.hypot(tx - sx, ty - sy);
         var T = clamp(dist / 11, 34, 62); // số khung bay
         var g = 0.11;
@@ -585,48 +788,202 @@
         playLaunch();
       }
 
-      function addParticle(x, y, vx, vy, hue, size, life, grav, drag, flag) {
+      function addParticle(x, y, vx, vy, hue, size, life, grav, drag, flag, trail, hue2) {
         if (particles.length >= MAX_PARTICLES) return;
         particles.push({
           x: x, y: y, vx: vx, vy: vy, hue: hue, size: size,
           life: 1, decay: 1 / life, grav: grav, drag: drag,
-          flag: flag || 0, seed: Math.random() * 100
+          flag: flag || 0, seed: Math.random() * 100,
+          trail: trail || 1.7, hue2: hue2 === undefined ? -1 : hue2
         });
       }
-      // flag: 1 = nổ lách tách khi tàn, 2 = nhấp nháy
+      // flag: 1 = nổ lách tách khi tàn, 2 = nhấp nháy, 3 = chớp sáng, 4 = đuôi tên lửa/quạt, 6 = tách chéo (crossette)
+      // hue2 >= 0: hạt đổi sang màu này khi sắp tàn
+
+      // Các kiểu pháo lấy cảm hứng từ ảnh mẫu lễ hội pháo hoa
+      var FIREWORK_TYPES = [
+        ["layers", 14],   // cầu nhiều lớp: tâm trắng hồng, lớp xanh dương, viền vàng rủ
+        ["kamuro", 10],   // liễu vàng khổng lồ rủ dài
+        ["palm", 9],      // cây cọ / lá cọ trắng vàng
+        ["tassel", 9],    // mưa tua rua nhiều màu rơi
+        ["canopy", 8],    // hồng trắng phủ kín trời
+        ["ring", 8],      // vòng tròn kép hai màu
+        ["chrys", 12],    // cúc chồng lớp đổi màu (đỏ/xanh/tím)
+        ["crossette", 7], // tách chéo chữ thập
+        ["heart", 6],
+        ["star", 5],
+        ["peony", 12]     // mẫu đơn rực rỡ / cầu vồng
+      ];
+      function pickType(big) {
+        if (big && Math.random() < 0.45) {
+          var grand = ["layers", "kamuro", "canopy", "palm"];
+          return grand[randInt(0, grand.length - 1)];
+        }
+        var roll = Math.random() * 100, acc = 0;
+        for (var i = 0; i < FIREWORK_TYPES.length; i++) {
+          acc += FIREWORK_TYPES[i][1];
+          if (roll < acc) return FIREWORK_TYPES[i][0];
+        }
+        return "peony";
+      }
 
       function explode(x, y, hue, big) {
         playBoom(big);
         var scale = clamp(Math.min(W, H) / 680, 0.62, 1.18) * (big ? 1.38 : 1);
-        var room = clamp((MAX_PARTICLES - particles.length) / 500, 0.25, 1);
-        var n = Math.round((big ? rand(150, 190) : rand(85, 125)) * quality * room);
-        var roll = Math.random();
+        var room = clamp((MAX_PARTICLES - particles.length) / 520, 0.25, 1);
+        var n = Math.round((big ? rand(140, 180) : rand(80, 118)) * quality * room);
+        var type = pickType(big);
         var hue2 = pickHue();
         var i, a, sp;
 
-        if (roll < 0.13) {
-          // Vòng tròn kép hai màu
+        if (type === "layers") {
+          // Cầu nhiều lớp: viền vàng rủ như liễu, lớp xanh dương, trong hồng đỏ, tâm trắng
+          var outer = Math.round(n * 0.52);
+          for (i = 0; i < outer; i++) {
+            a = (i / outer) * 6.2832 + rand(-0.03, 0.03);
+            sp = 5.1 * scale * rand(0.96, 1.03);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, GOLD,
+              rand(1.6, 2.2), rand(95, 135), 0.042, 0.014, 0, 2.9, ORANGE);
+          }
+          var mid = Math.round(n * 0.34);
+          for (i = 0; i < mid; i++) {
+            a = (i / mid) * 6.2832 + 0.09;
+            sp = 3.55 * scale * rand(0.96, 1.03);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, BLUE,
+              rand(1.6, 2.2), rand(80, 105), 0.03, 0.012, 0, 2.2, TEAL);
+          }
+          var inner = Math.round(n * 0.24);
+          for (i = 0; i < inner; i++) {
+            a = (i / inner) * 6.2832 + 0.2;
+            sp = 2.25 * scale * rand(0.95, 1.04);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, Math.random() < 0.6 ? PINK : RED,
+              rand(1.7, 2.3), rand(70, 95), 0.026, 0.012, 0, 2.0);
+          }
+          var core = Math.round(n * 0.14);
+          for (i = 0; i < core; i++) {
+            a = Math.random() * 6.2832;
+            sp = rand(0.3, 1.15) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, WHITE,
+              rand(1.6, 2.2), rand(55, 85), 0.02, 0.012, 2, 1.8);
+          }
+        } else if (type === "kamuro") {
+          // Liễu vàng khổng lồ: tia dài rủ xuống, vài chùm màu nhỏ bên trong
+          var kn = Math.round(n * 1.15);
+          for (i = 0; i < kn; i++) {
+            a = Math.random() * 6.2832;
+            sp = (1.2 + Math.pow(Math.random(), 0.55) * 4.6) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 0.4,
+              Math.random() < 0.82 ? GOLD : WHITE, rand(1.5, 2.1),
+              rand(150, 215), 0.05, 0.018, 0, 3.1, ORANGE);
+          }
+          for (i = 0; i < 16; i++) {
+            a = Math.random() * 6.2832;
+            sp = rand(1.2, 2.6) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, pickHue(),
+              rand(1.5, 2.0), rand(70, 105), 0.03, 0.012, 2, 2.0);
+          }
+        } else if (type === "palm") {
+          // Cây cọ: ít tia dày vươn ra rồi rủ cong xuống như lá cọ
+          var fronds = randInt(9, 13);
+          var per = Math.max(8, Math.round(13 * quality * room));
+          var baseA = Math.random() * 6.2832;
+          for (var f = 0; f < fronds; f++) {
+            var fa = baseA + (f / fronds) * 6.2832;
+            var fh = f % 3 === 0 ? hue : (f % 2 ? WHITE : GOLD);
+            for (var j = 0; j < per; j++) {
+              sp = (2.0 + (j / per) * 3.4) * scale * rand(0.97, 1.03);
+              var ja = fa + rand(-0.022, 0.022);
+              addParticle(x, y, Math.cos(ja) * sp, Math.sin(ja) * sp, fh,
+                rand(2.0, 2.6), rand(105, 150), 0.072, 0.007, 0, 3.4, GOLD);
+            }
+          }
+          // Thân cọ: tia vàng rơi xuống giữa
+          for (i = 0; i < 12; i++) {
+            addParticle(x + rand(-2, 2), y, rand(-0.25, 0.25), rand(1.0, 3.0),
+              GOLD, rand(1.6, 2.2), rand(55, 85), 0.03, 0.01, 4, 2.6);
+          }
+        } else if (type === "tassel") {
+          // Mưa tua rua: nhiều chùm nhỏ một màu rơi như tua rua khắp bầu trời
+          var clusters = Math.round((big ? 26 : 19) * quality * room) + 6;
+          for (var c = 0; c < clusters; c++) {
+            var ca = Math.random() * 6.2832;
+            var cr = Math.pow(Math.random(), 0.6) * 150 * scale;
+            var cx = x + Math.cos(ca) * cr;
+            var cy = y + Math.sin(ca) * cr * 0.78;
+            var ch = pickHue();
+            for (var k = 0; k < 5; k++) {
+              addParticle(cx + rand(-3, 3), cy + rand(-3, 3),
+                rand(-0.35, 0.35), rand(0.4, 2.4), ch,
+                rand(1.7, 2.3), rand(85, 125), 0.055, 0.008, 0, 2.7);
+            }
+          }
+        } else if (type === "canopy") {
+          // Hồng trắng phủ kín trời: cầu dẹt rất rộng
+          var cn = Math.round(n * 1.25);
+          for (i = 0; i < cn; i++) {
+            a = Math.random() * 6.2832;
+            sp = (0.8 + Math.pow(Math.random(), 0.5) * 5.2) * scale;
+            var chh = Math.random();
+            addParticle(x, y, Math.cos(a) * sp * 1.22, Math.sin(a) * sp * 0.66,
+              chh < 0.45 ? PINK : chh < 0.75 ? WHITE : chh < 0.9 ? MAGENTA : RED,
+              rand(1.6, 2.4), rand(90, 135), 0.03, 0.013,
+              Math.random() < 0.15 ? 2 : 0, 2.3);
+          }
+        } else if (type === "ring") {
+          // Vòng tròn kép hai màu, vòng ngoài đổi màu khi tàn
           for (i = 0; i < n; i++) {
             a = (i / n) * 6.2832;
             sp = 4.6 * scale * rand(0.97, 1.03);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue, rand(1.7, 2.4), rand(62, 84), 0.028, 0.012, 0);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue,
+              rand(1.7, 2.4), rand(62, 84), 0.028, 0.012, 0, 2.1, hue2);
           }
-          var n2 = Math.round(n * 0.55);
-          for (i = 0; i < n2; i++) {
-            a = (i / n2) * 6.2832 + 0.12;
+          var rn2 = Math.round(n * 0.55);
+          for (i = 0; i < rn2; i++) {
+            a = (i / rn2) * 6.2832 + 0.12;
             sp = 2.7 * scale * rand(0.97, 1.03);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue2, rand(1.5, 2.1), rand(58, 80), 0.028, 0.012, 2);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+              Math.random() < 0.5 ? WHITE : GOLD, rand(1.5, 2.1),
+              rand(58, 80), 0.028, 0.012, 2, 1.9);
           }
-        } else if (roll < 0.26) {
-          // Liễu rủ vàng — rơi chậm, đuôi dài
-          for (i = 0; i < n; i++) {
+        } else if (type === "chrys") {
+          // Cúc chồng lớp đổi màu: ngoài một màu, trong màu khác, tâm trắng nhấp nháy
+          var chn = Math.round(n * 0.65);
+          for (i = 0; i < chn; i++) {
+            a = (i / chn) * 6.2832 + rand(-0.04, 0.04);
+            sp = 4.7 * scale * rand(0.94, 1.04);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue,
+              rand(1.6, 2.3), rand(85, 115), 0.032, 0.012, 0, 3.0, GOLD);
+          }
+          var chn2 = Math.round(n * 0.4);
+          for (i = 0; i < chn2; i++) {
             a = Math.random() * 6.2832;
-            sp = (1.6 + Math.pow(Math.random(), 0.6) * 3.4) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 0.5,
-              Math.random() < 0.8 ? GOLD : WHITE, rand(1.5, 2.2), rand(105, 165), 0.045, 0.016, 0);
+            sp = (1.4 + Math.random() * 1.6) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue2,
+              rand(1.6, 2.2), rand(75, 100), 0.03, 0.012, 0, 2.4, WHITE);
           }
-        } else if (roll < 0.36) {
-          // Trái tim
+          for (i = 0; i < 12; i++) {
+            a = Math.random() * 6.2832;
+            sp = rand(0.2, 0.8) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, WHITE,
+              rand(1.6, 2.1), rand(60, 90), 0.02, 0.012, 2, 1.8);
+          }
+        } else if (type === "crossette") {
+          // Tách chéo: hạt bay ra rồi tách thành chữ thập
+          var xn = Math.round(n * 0.5);
+          for (i = 0; i < xn; i++) {
+            a = (i / xn) * 6.2832 + rand(-0.05, 0.05);
+            sp = 4.0 * scale * rand(0.95, 1.05);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue,
+              rand(2.1, 2.6), rand(36, 46), 0.03, 0.01, 6, 2.2, WHITE);
+          }
+          var xn2 = Math.round(n * 0.3);
+          for (i = 0; i < xn2; i++) {
+            a = Math.random() * 6.2832;
+            sp = rand(0.6, 1.9) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue2,
+              rand(1.6, 2.2), rand(60, 90), 0.03, 0.012, 2, 2.0);
+          }
+        } else if (type === "heart") {
           var hn = Math.round(n * 0.9);
           for (i = 0; i < hn; i++) {
             a = (i / hn) * 6.2832;
@@ -634,10 +991,9 @@
             var hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
             sp = 0.30 * scale * rand(0.96, 1.04);
             addParticle(x, y, hx * sp, -hy * sp, Math.random() < 0.75 ? PINK : RED,
-              rand(1.7, 2.4), rand(70, 95), 0.02, 0.011, 0);
+              rand(1.7, 2.4), rand(70, 95), 0.02, 0.011, 0, 2.0);
           }
-        } else if (roll < 0.44) {
-          // Ngôi sao 5 cánh
+        } else if (type === "star") {
           var sn = Math.round(n * 0.95);
           for (i = 0; i < sn; i++) {
             var t = (i / sn) * 10;
@@ -649,30 +1005,52 @@
             var px = (Math.cos(a1) * r1) * (1 - ft) + (Math.cos(a2) * r2) * ft;
             var py = (Math.sin(a1) * r1) * (1 - ft) + (Math.sin(a2) * r2) * ft;
             addParticle(x, y, px * scale, py * scale, Math.random() < 0.8 ? GOLD : hue,
-              rand(1.6, 2.3), rand(66, 90), 0.024, 0.011, 2);
-          }
-        } else if (roll < 0.58) {
-          // Hai màu xen kẽ + lách tách
-          for (i = 0; i < n; i++) {
-            a = Math.random() * 6.2832;
-            sp = (0.8 + Math.pow(Math.random(), 0.55) * 4.4) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, i % 2 ? hue : hue2,
-              rand(1.6, 2.5), rand(58, 92), 0.032, 0.013, Math.random() < 0.3 ? 1 : 0);
+              rand(1.6, 2.3), rand(66, 90), 0.024, 0.011, 2, 2.0);
           }
         } else {
-          // Mẫu đơn rực rỡ nhiều màu / một màu
-          var rainbow = Math.random() < 0.4;
+          // Mẫu đơn: một màu / hai màu / cầu vồng, kèm lách tách
+          var rainbow = Math.random() < 0.42;
           for (i = 0; i < n; i++) {
             a = Math.random() * 6.2832;
             sp = (0.7 + Math.pow(Math.random(), 0.5) * 4.7) * scale;
-            var ph = rainbow ? pickHue() : (Math.random() < 0.12 ? WHITE : hue);
+            var ph = rainbow ? pickHue() : (Math.random() < 0.12 ? WHITE : (i % 3 === 0 ? hue2 : hue));
             addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, ph,
-              rand(1.6, 2.6), rand(55, 95), 0.034, 0.013, Math.random() < 0.18 ? 1 : 0);
+              rand(1.6, 2.6), rand(55, 95), 0.034, 0.013,
+              Math.random() < 0.24 ? 1 : 0, 2.1, Math.random() < 0.3 ? GOLD : -1);
           }
         }
 
+        if (type === "peony" || type === "crossette" || type === "tassel") {
+          playCrackle(rand(0.3, 0.6), big ? 16 : 10, 0.045);
+        }
         // Chớp sáng ở tâm vụ nổ
         addParticle(x, y, 0, 0, WHITE, big ? 15 : 10, 7, 0, 0, 3);
+      }
+
+      // Chùm quạt mặt đất: nhiều tia phụt chéo nhau thành chữ X dọc bờ nước
+      function groundFan(intensity) {
+        if (comets.length > 90) return;
+        playFan();
+        intensity = intensity || 1;
+        var bases = 7;
+        var angles = [-0.62, -0.31, 0, 0.31, 0.62];
+        var fanHues = [GOLD, GOLD, BLUE, PINK, TEAL, WHITE];
+        var speedBase = clamp(H / 760, 0.72, 1.15) * intensity;
+        for (var b = 0; b < bases; b++) {
+          var bx = W * (0.07 + (0.86 * b) / (bases - 1));
+          var fh = fanHues[randInt(0, fanHues.length - 1)];
+          for (var k = 0; k < angles.length; k++) {
+            var sp = rand(6.4, 7.6) * speedBase;
+            comets.push({
+              x: bx, y: (waterY || H - 30) + 2,
+              vx: Math.sin(angles[k]) * sp,
+              vy: -Math.cos(angles[k]) * sp,
+              g: 0.085 * clamp(H / 760, 0.72, 1.15),
+              life: 0, T: rand(52, 68), hue: fh
+            });
+          }
+          shots++;
+        }
       }
 
       function barrage(count, spreadMs) {
@@ -682,16 +1060,22 @@
             at: now + (spreadMs * i) / count + rand(0, 140),
             x: W * rand(0.08, 0.92),
             y: H * rand(0.12, 0.48),
-            big: Math.random() < 0.45
+            big: Math.random() < 0.45,
+            kind: "shell"
           });
         }
+        // Chùm quạt mặt đất chữ X mở màn và giữa loạt
+        schedule.push({ at: now + 120, kind: "fan" });
+        schedule.push({ at: now + spreadMs * 0.55, kind: "fan" });
         // Màn kết: 5 quả lớn cùng lúc ở giữa trời
+        schedule.push({ at: now + spreadMs + 250, kind: "fan" });
         for (var j = 0; j < 5; j++) {
           schedule.push({
             at: now + spreadMs + 250,
             x: W * (0.18 + j * 0.16),
             y: H * rand(0.16, 0.34),
-            big: true
+            big: true,
+            kind: "shell"
           });
         }
       }
@@ -700,6 +1084,7 @@
         celebrated = true;
         celebrateUntil = performance.now() + 26000;
         countLabel.textContent = "CHÚC MỪNG NĂM MỚI 2027";
+        if (audioOn && !musicOn) startMusic();
         banner.classList.remove("hide");
         banner.classList.add("show");
         setTimeout(function () { banner.classList.add("hide"); }, 11000);
@@ -741,7 +1126,8 @@
         // Lịch bắn (loạt pháo / giao thừa)
         for (var s = schedule.length - 1; s >= 0; s--) {
           if (now >= schedule[s].at) {
-            launch(schedule[s].x, schedule[s].y, schedule[s].big);
+            if (schedule[s].kind === "fan") groundFan(1);
+            else launch(schedule[s].x, schedule[s].y, schedule[s].big);
             schedule.splice(s, 1);
           }
         }
@@ -751,7 +1137,8 @@
           var remain = TARGET - nowWall();
           var busy = remain > 0 && remain < 60000;
           if (now - lastInteract > 3500 || busy) {
-            launch(W * rand(0.12, 0.88), H * rand(0.14, 0.45), Math.random() < 0.18);
+            if (Math.random() < 0.16) groundFan(0.92);
+            else launch(W * rand(0.12, 0.88), H * rand(0.14, 0.45), Math.random() < 0.18);
           }
           nextAmbient = now + (busy ? rand(900, 1600) : rand(3400, 6200));
         }
@@ -793,6 +1180,38 @@
           }
         }
 
+        // Sao chổi quạt mặt đất
+        for (var cm = comets.length - 1; cm >= 0; cm--) {
+          var comet = comets[cm];
+          comet.life += dt;
+          comet.vy += comet.g * dt;
+          comet.x += comet.vx * dt;
+          comet.y += comet.vy * dt;
+          if (particles.length < MAX_PARTICLES - 60) {
+            addParticle(comet.x + rand(-1.2, 1.2), comet.y + rand(-1.2, 1.2),
+              rand(-0.25, 0.25), rand(0.6, 1.6),
+              Math.random() < 0.55 ? GOLD : comet.hue, rand(1.1, 1.7),
+              rand(13, 22), 0.012, 0.02, 4, 2.4);
+          }
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(GLOW[comet.hue], comet.x - 11, comet.y - 11, 22, 22);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(comet.x, comet.y, 2.1, 0, 6.2832);
+          ctx.fill();
+          if (comet.life >= comet.T) {
+            comets.splice(cm, 1);
+            for (var cb = 0; cb < 5; cb++) {
+              var cba = Math.random() * 6.2832, cbs = rand(0.5, 1.6);
+              addParticle(comet.x, comet.y, Math.cos(cba) * cbs, Math.sin(cba) * cbs,
+                Math.random() < 0.6 ? GOLD : comet.hue, 1.3,
+                rand(14, 26), 0.03, 0.015, 2, 1.8);
+            }
+            if (Math.random() < 0.25) playTick();
+          }
+        }
+
         // Hạt pháo
         for (var i = particles.length - 1; i >= 0; i--) {
           var p = particles[i];
@@ -804,6 +1223,16 @@
                 addParticle(p.x, p.y, Math.cos(ca) * cs, Math.sin(ca) * cs,
                   Math.random() < 0.6 ? GOLD : WHITE, 1.1, rand(10, 20), 0.02, 0.02, 0);
               }
+              if (Math.random() < 0.3) playTick();
+            }
+            if (p.flag === 6 && particles.length < MAX_PARTICLES - 10) {
+              for (var q = 0; q < 4; q++) {
+                var qa = Math.PI / 4 + q * (Math.PI / 2) + rand(-0.12, 0.12);
+                var qs = rand(1.3, 1.8);
+                addParticle(p.x, p.y, Math.cos(qa) * qs, Math.sin(qa) * qs,
+                  p.hue, 1.5, rand(24, 36), 0.03, 0.012, 0, 1.9, WHITE);
+              }
+              if (Math.random() < 0.2) playTick();
             }
             particles[i] = particles[particles.length - 1];
             particles.pop();
@@ -825,20 +1254,39 @@
             ctx.drawImage(GLOW[WHITE], p.x - fs / 2, p.y - fs / 2, fs, fs);
             continue;
           }
-          // Vệt sáng theo hướng bay
+          var hueNow = p.hue2 >= 0 && p.life < 0.45 ? p.hue2 : p.hue;
+          // Vệt sáng theo hướng bay (đuôi dài ngắn tùy kiểu pháo)
           ctx.globalAlpha = alpha;
-          ctx.strokeStyle = COL[p.hue];
+          ctx.strokeStyle = COL[hueNow];
           ctx.lineWidth = p.size;
           ctx.beginPath();
-          ctx.moveTo(p.x - p.vx * 1.7, p.y - p.vy * 1.7);
+          ctx.moveTo(p.x - p.vx * p.trail, p.y - p.vy * p.trail);
           ctx.lineTo(p.x, p.y);
           ctx.stroke();
           // Đầu hạt sáng
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = COL_LIGHT[p.hue];
+          ctx.fillStyle = COL_LIGHT[hueNow];
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size * 0.52, 0, 6.2832);
           ctx.fill();
+          // Phản chiếu lung linh trên mặt nước
+          if (waterY && p.y < waterY - 4 && i % 2 === 0 && p.flag !== 4) {
+            var ry = waterY + (waterY - p.y) * 0.11;
+            if (ry < H - 1) {
+              var rAlpha = alpha * 0.3 * (1 - (ry - waterY) / Math.max(1, H - waterY));
+              if (rAlpha > 0.015) {
+                var rx = p.x + Math.sin(now * 0.008 + p.seed + ry * 0.15) * 3;
+                var rLen = 4 + p.size * 2.2 + Math.sin(now * 0.01 + p.seed) * 2;
+                ctx.globalAlpha = rAlpha;
+                ctx.strokeStyle = COL[hueNow];
+                ctx.lineWidth = Math.max(1, p.size * 0.7);
+                ctx.beginPath();
+                ctx.moveTo(rx - rLen, ry);
+                ctx.lineTo(rx + rLen, ry);
+                ctx.stroke();
+              }
+            }
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -932,6 +1380,10 @@
           e.preventDefault();
           lastInteract = performance.now();
           barrage(20, 1900);
+        } else if (e.code === "KeyM") {
+          musicBtn.click();
+        } else if (e.code === "KeyS") {
+          soundBtn.click();
         } else if (e.code === "KeyF" || e.code === "Enter") {
           fireAt(W * rand(0.15, 0.85), H * rand(0.14, 0.45));
         }
@@ -945,6 +1397,7 @@
       setTimeout(function () { launch(W * 0.3, H * 0.3, false); }, 350);
       setTimeout(function () { launch(W * 0.68, H * 0.24, true); }, 800);
       setTimeout(function () { launch(W * 0.5, H * 0.38, false); }, 1250);
+      setTimeout(function () { groundFan(0.95); }, 1650);
     </script>
   </body>
 </html>
