@@ -240,7 +240,7 @@
       </div>
 
       <div id="topBtns">
-      <button id="musicBtn" class="iconBtn on" type="button" aria-pressed="true" aria-label="Tắt nhạc Happy New Year" title="Nhạc Happy New Year du dương (giai điệu tổng hợp)">
+      <button id="musicBtn" class="iconBtn on" type="button" aria-pressed="true" aria-label="Tắt nhạc Happy New Year" title="Nhạc piano Happy New Year du dương (piano tổng hợp)">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 18.5V6l11-2.2V17"></path>
           <circle cx="6.5" cy="18.5" r="2.5"></circle>
@@ -266,7 +266,7 @@
     </div>
 
     <div id="bottom">
-      <p id="hint" class="pill">Pháo tự bắn kèm nhạc Happy New Year — chạm/click để bắn thêm, kéo bắn liên tục.</p>
+      <p id="hint" class="pill">Pháo tự bắn kèm nhạc piano Happy New Year — chạm/click để bắn thêm, kéo bắn liên tục.</p>
       <button id="barrageBtn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l1.7 5.1 4.6-2.7-2.7 4.6 5.1 1.7-5.1 1.7 2.7 4.6-4.6-2.7L12 19.2l-1.7-5.1-4.6 2.7 2.7-4.6L3.3 10.5l5.1-1.7L5.7 4.2l4.6 2.7zM12 20.6l1 2.4-1-.7-1 .7z"/></svg>
         Bắn loạt pháo lớn
@@ -303,11 +303,11 @@
       var waterY = 0; // mặt nước (để vẽ phản chiếu)
       var schedule = []; // {at, x, y, big}
       var shots = 0;
-      var quality = 1; // 0.55 .. 1, tự giảm nếu máy yếu để giữ 60 FPS
+      var quality = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? 0.8 : 1; // 0.35 .. 1, tự giảm mạnh nếu máy yếu để gần 60 FPS
       var lastInteract = 0;
       var nextAmbient = performance.now() + 500;
       var ambientCount = 0, shapeIdx = 0;
-      var SHAPE_CYCLE = ["smiley", "butterfly", "duck", "cat", "rabbit", "fish"];
+      var SHAPE_CYCLE = ["smiley", "cat", "rabbit"];
       var celebrated = false;
       var celebrateUntil = 0;
 
@@ -510,9 +510,9 @@
       function resize() {
         W = window.innerWidth;
         H = window.innerHeight;
-        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        DPR = Math.min(window.devicePixelRatio || 1, 1.8);
         // Giới hạn tổng số pixel để giữ 60 FPS trên màn hình lớn
-        var maxPixels = 2600000;
+        var maxPixels = 2000000;
         if (W * H * DPR * DPR > maxPixels) DPR = Math.sqrt(maxPixels / (W * H));
         DPR = Math.max(DPR, 1);
         [bg, fx].forEach(function (c) {
@@ -553,7 +553,7 @@
           for (var vi = 0; vi < vLen; vi++) vd[vi] = (Math.random() * 2 - 1) * Math.pow(1 - vi / vLen, 2.6);
         }
         verb.buffer = vBuf;
-        var wet = actx.createGain(); wet.gain.value = 0.55;
+        var wet = actx.createGain(); wet.gain.value = 0.42;
         musicGain.connect(verb); verb.connect(wet); wet.connect(comp);
       }
       function noiseSrc() {
@@ -663,8 +663,8 @@
         src.start(t); src.stop(t + 0.9);
       }
 
-      /* ---- Nhạc Happy New Year: giai điệu tổng hợp phong cách ABBA (không phải bản thu gốc) ---- */
-      var MUSIC_STEP = 0.34; // nhịp chậm, du dương
+      /* ---- Nhạc piano Happy New Year: piano tổng hợp làm chính, đệm rất nhẹ (không phải bản thu gốc) ---- */
+      var MUSIC_STEP = 0.36; // nhịp chậm, du dương
       var CHORDS = [ // A – E – F#m – D – Bm – E – A – E
         { root: 45, tones: [57, 61, 64] }, { root: 40, tones: [56, 59, 64] },
         { root: 42, tones: [57, 61, 66] }, { root: 38, tones: [57, 62, 66] },
@@ -705,33 +705,55 @@
         g.connect(musicGain);
         osc.start(t); osc.stop(t + dur + 0.1);
       }
+      // Piano tổng hợp: các sóng hài tắt dần theo thứ tự + ngân dài như dây đàn
+      function pianoNote(midi, t, dur, vol) {
+        var freq = midiHz(midi);
+        var partials = [[1, 1, 1], [2, 0.42, 0.55], [3, 0.16, 0.32], [4.002, 0.06, 0.18]];
+        var filter = actx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = Math.min(5200, 900 + freq * 3.2);
+        filter.connect(musicGain);
+        for (var i = 0; i < partials.length; i++) {
+          var osc = actx.createOscillator();
+          osc.type = i === 0 ? "triangle" : "sine";
+          osc.frequency.value = freq * partials[i][0];
+          var peak = Math.max(vol * partials[i][1], 0.0002);
+          var pdur = Math.max(dur * partials[i][2], 0.25);
+          var g = actx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(peak, t + 0.006); // búa gõ dây
+          g.gain.exponentialRampToValueAtTime(Math.max(peak * 0.38, 0.0002), t + Math.min(0.22, pdur * 0.35));
+          g.gain.exponentialRampToValueAtTime(0.0001, t + pdur);
+          osc.connect(g); g.connect(filter);
+          osc.start(t); osc.stop(t + pdur + 0.05);
+        }
+      }
       function scheduleMusicStep(step, t) {
         var bar = Math.floor(step / 8) % 8, s = step % 8;
         var chord = CHORDS[bar];
-        // Piano rải hợp âm thưa, ngân dài
+        // Đệm piano rải hợp âm thưa và nhẹ, ngân dài
         if (s % 2 === 0) {
           var arpNote = chord.tones[[0, 1, 2, 1][s / 2]] + 12;
-          noteOn(arpNote, t, 1.6, "triangle", 0.032, 0, 2000, 0.03);
-          noteOn(arpNote, t, 1.6, "sine", 0.018, 0, 0, 0.04);
+          pianoNote(arpNote, t, 2.0, 0.042);
         }
-        // Bass trầm ấm
-        if (s === 0) noteOn(chord.root, t, 2.4, "sine", 0.10, 0, 0, 0.04);
-        if (s === 4) noteOn(chord.root + 7, t, 1.6, "sine", 0.05, 0, 0, 0.05);
-        // Đệm dây mềm vào từ từ đầu ô nhịp
+        // Bass piano trầm ấm, rất nhẹ
         if (s === 0) {
-          for (var i = 0; i < chord.tones.length; i++) {
-            noteOn(chord.tones[i], t, MUSIC_STEP * 8 + 1.2, "sawtooth", 0.009, -6, 650, 1.0);
-            noteOn(chord.tones[i], t, MUSIC_STEP * 8 + 1.2, "sawtooth", 0.009, 6, 650, 1.0);
-          }
-          // Chuông gió nhẹ đầu mỗi 2 ô nhịp
-          if (bar % 2 === 0) noteOn(chord.tones[2] + 24, t, 2.2, "sine", 0.013, 0, 0, 0.01);
+          pianoNote(chord.root, t, 2.8, 0.075);
+          pianoNote(chord.root + 12, t, 2.2, 0.02);
         }
-        // Giai điệu chính: vào mềm, ngân dài
+        if (s === 4) pianoNote(chord.root + 7, t, 1.8, 0.032);
+        // Đệm dây cực nhẹ phía sau piano + nốt piano cao điểm xuyết
+        if (s === 0) {
+          noteOn(chord.tones[0], t, MUSIC_STEP * 8 + 1.2, "sawtooth", 0.0032, -5, 520, 1.2);
+          noteOn(chord.tones[2], t, MUSIC_STEP * 8 + 1.2, "sawtooth", 0.0032, 5, 520, 1.2);
+          if (bar % 2 === 0) pianoNote(chord.tones[2] + 24, t, 2.4, 0.014);
+        }
+        // Giai điệu chính bằng piano, rõ và ngân dài, điểm thêm quãng tám nhẹ
         var mel = MELODY[step % 64];
         if (mel) {
-          var melDur = mel[1] * MUSIC_STEP * 1.35;
-          noteOn(mel[0], t, melDur, "triangle", 0.105, 0, 2600, 0.06);
-          noteOn(mel[0] + 12, t, melDur, "sine", 0.028, 0, 0, 0.08);
+          var melDur = mel[1] * MUSIC_STEP * 1.5 + 0.5;
+          pianoNote(mel[0], t, melDur, 0.17);
+          pianoNote(mel[0] + 12, t, melDur * 0.8, 0.035);
         }
       }
       function musicScheduler() {
@@ -790,7 +812,7 @@
       });
 
       /* ================= Pháo hoa ================= */
-      var MAX_PARTICLES = 1080;
+      var MAX_PARTICLES = 820;
 
       function launch(tx, ty, big, forcedType) {
         tx = clamp(tx, 24, W - 24);
@@ -835,18 +857,14 @@
         ["crossette", 6], // tách chéo chữ thập
         ["heart", 5],
         ["star", 4],
-        ["peony", 9],     // mẫu đơn rực rỡ / cầu vồng
-        ["smiley", 8],    // mặt cười
-        ["duck", 6],      // vịt
-        ["cat", 6],       // mèo
-        ["rabbit", 6],    // thỏ
-        ["butterfly", 7], // bướm
-        ["fish", 5]       // cá
+        ["peony", 9]      // mẫu đơn rực rỡ / cầu vồng
       ];
-      var SHAPE_TYPES = ["smiley", "duck", "cat", "rabbit", "butterfly", "fish"];
+      // Pháo hình (mặt cười, mèo, thỏ) không nằm trong vòng quay ngẫu nhiên:
+      // chỉ thỉnh thoảng mới xuất hiện theo lịch bắn tự động / loạt lớn.
+      var SHAPE_TYPES = ["smiley", "cat", "rabbit"];
       function pickType(big) {
         if (big && Math.random() < 0.4) {
-          var grand = ["layers", "kamuro", "canopy", "palm", "smiley", "butterfly"];
+          var grand = ["layers", "kamuro", "canopy", "palm"];
           return grand[randInt(0, grand.length - 1)];
         }
         var total = 0, i;
@@ -932,44 +950,6 @@
           sLine(pts, -0.07, 0.74, 0.07, 0.74, 4, WHITE);
           sDot(pts, -0.42, 0.52, 0.06, PINK);
           sDot(pts, 0.42, 0.52, 0.06, PINK);
-        } else if (type === "duck") {
-          sEllipse(pts, -0.12, 0.36, 0.72, 0.44, -0.08, 44, GOLD);
-          sLine(pts, -0.76, 0.20, -1.02, -0.14, 8, GOLD);
-          sLine(pts, -1.02, -0.14, -0.60, 0.02, 8, GOLD);
-          sRing(pts, 0.48, -0.34, 0.36, 34, GOLD);
-          sLine(pts, 0.78, -0.44, 1.14, -0.28, 8, ORANGE);
-          sLine(pts, 1.14, -0.28, 0.76, -0.16, 8, ORANGE);
-          sLine(pts, 0.76, -0.16, 0.80, -0.44, 5, ORANGE);
-          sDot(pts, 0.56, -0.46, 0.07, BLUE);
-          sArc(pts, -0.18, 0.32, 0.38, 0.15, 2.9, 18, ORANGE, 0.26);
-          sDot(pts, 0.34, -0.22, 0.06, PINK);
-        } else if (type === "butterfly") {
-          sEllipse(pts, -0.50, -0.36, 0.47, 0.30, -0.6, 30, MAGENTA);
-          sEllipse(pts, 0.50, -0.36, 0.47, 0.30, 0.6, 30, MAGENTA);
-          sEllipse(pts, -0.44, 0.36, 0.39, 0.27, 0.55, 26, TEAL);
-          sEllipse(pts, 0.44, 0.36, 0.39, 0.27, -0.55, 26, TEAL);
-          sDot(pts, -0.58, -0.42, 0.09, WHITE);
-          sDot(pts, 0.58, -0.42, 0.09, WHITE);
-          sDot(pts, -0.48, 0.40, 0.08, GOLD);
-          sDot(pts, 0.48, 0.40, 0.08, GOLD);
-          sLine(pts, 0, -0.52, 0, 0.64, 14, GOLD);
-          sRing(pts, 0, -0.66, 0.13, 12, GOLD);
-          sLine(pts, -0.06, -0.74, -0.24, -0.94, 6, GOLD);
-          sLine(pts, -0.24, -0.94, -0.44, -1.0, 6, GOLD);
-          sLine(pts, 0.06, -0.74, 0.24, -0.94, 6, GOLD);
-          sLine(pts, 0.24, -0.94, 0.44, -1.0, 6, GOLD);
-          sDot(pts, -0.47, -1.0, 0.05, PINK);
-          sDot(pts, 0.47, -1.0, 0.05, PINK);
-        } else { // fish
-          sEllipse(pts, -0.12, 0, 0.72, 0.42, 0, 42, -1);
-          sLine(pts, 0.56, 0, 1.02, -0.44, 10, ORANGE);
-          sLine(pts, 1.02, -0.44, 1.02, 0.44, 10, ORANGE);
-          sLine(pts, 1.02, 0.44, 0.56, 0, 10, ORANGE);
-          sDot(pts, -0.50, -0.10, 0.08, WHITE);
-          sArc(pts, -0.30, 0, 0.34, -1.15, 1.15, 12, WHITE, 0.38);
-          sArc(pts, 0.02, 0, 0.30, -1.2, 1.2, 12, GOLD, 0.40);
-          sArc(pts, -0.05, -0.42, 0.30, 3.5, 5.9, 12, ORANGE, 0.20);
-          sArc(pts, -0.02, 0.18, 0.22, 0.3, 2.6, 10, GOLD, 0.16);
         }
         return pts;
       }
@@ -977,8 +957,8 @@
       function explode(x, y, hue, big, forcedType) {
         playBoom(big);
         var scale = clamp(Math.min(W, H) / 680, 0.62, 1.18) * (big ? 1.38 : 1);
-        var room = clamp((MAX_PARTICLES - particles.length) / 520, 0.25, 1);
-        var n = Math.round((big ? rand(140, 180) : rand(80, 118)) * quality * room);
+        var room = clamp((MAX_PARTICLES - particles.length) / 420, 0.2, 1);
+        var n = Math.round((big ? rand(108, 142) : rand(60, 90)) * quality * room);
         var type = forcedType || pickType(big);
         var hue2 = pickHue();
         var i, a, sp;
@@ -1135,7 +1115,6 @@
           var pts = shapePoints(type);
           var mainHue = type === "cat" ? [ORANGE, PINK, PURPLE][randInt(0, 2)]
             : type === "rabbit" ? (Math.random() < 0.6 ? WHITE : PINK)
-            : type === "fish" ? (Math.random() < 0.6 ? TEAL : BLUE)
             : GOLD;
           var stepPts = Math.max(1, Math.round(pts.length / (n * 1.3 * (big ? 1.15 : 1))));
           var vScale = 3.9 * scale;
@@ -1194,10 +1173,10 @@
 
       // Chùm quạt mặt đất: nhiều tia phụt chéo nhau thành chữ X dọc bờ nước
       function groundFan(intensity) {
-        if (comets.length > 90) return;
+        if (comets.length > 70) return;
         playFan();
         intensity = intensity || 1;
-        var bases = 7;
+        var bases = 6;
         var angles = [-0.62, -0.31, 0, 0.31, 0.62];
         var fanHues = [GOLD, GOLD, BLUE, PINK, TEAL, WHITE];
         var speedBase = clamp(H / 760, 0.72, 1.15) * intensity;
@@ -1229,17 +1208,17 @@
             kind: "shell"
           });
         }
-        schedule.push({ at: now + spreadMs * 0.35, x: W * rand(0.3, 0.7), y: H * rand(0.2, 0.34), big: true, kind: "shell", type: "smiley" });
-        schedule.push({ at: now + spreadMs * 0.72, x: W * rand(0.25, 0.75), y: H * rand(0.2, 0.36), big: true, kind: "shell", type: SHAPE_CYCLE[randInt(1, SHAPE_CYCLE.length - 1)] });
+        // Cả loạt lớn chỉ điểm 1 pháo hình duy nhất cho đỡ dày hình
+        schedule.push({ at: now + spreadMs * 0.55, x: W * rand(0.25, 0.75), y: H * rand(0.2, 0.36), big: true, kind: "shell", type: SHAPE_CYCLE[shapeIdx++ % SHAPE_CYCLE.length] });
         // Chùm quạt mặt đất chữ X mở màn và giữa loạt
         schedule.push({ at: now + 120, kind: "fan" });
         schedule.push({ at: now + spreadMs * 0.55, kind: "fan" });
-        // Màn kết: 5 quả lớn cùng lúc ở giữa trời
+        // Màn kết: 4 quả lớn cùng lúc ở giữa trời
         schedule.push({ at: now + spreadMs + 250, kind: "fan" });
-        for (var j = 0; j < 5; j++) {
+        for (var j = 0; j < 4; j++) {
           schedule.push({
             at: now + spreadMs + 250,
-            x: W * (0.18 + j * 0.16),
+            x: W * (0.2 + j * 0.2),
             y: H * rand(0.16, 0.34),
             big: true,
             kind: "shell"
@@ -1255,12 +1234,12 @@
         banner.classList.remove("hide");
         banner.classList.add("show");
         setTimeout(function () { banner.classList.add("hide"); }, 11000);
-        barrage(26, 2600);
+        barrage(20, 2800);
         var waves = 0;
         var iv = setInterval(function () {
           waves++;
           if (waves > 7 || performance.now() > celebrateUntil) { clearInterval(iv); return; }
-          barrage(16, 2000);
+          barrage(12, 2200);
         }, 3200);
       }
 
@@ -1286,8 +1265,9 @@
           fpsNum.textContent = fps;
           fpsNum.parentElement.style.color = fps >= 50 ? "#b9f6c9" : fps >= 35 ? "#ffe08a" : "#ffb0a0";
           shotNum.textContent = shots;
-          if (fps < 45 && quality > 0.55) quality = Math.max(0.55, quality - 0.15);
-          else if (fps >= 57 && quality < 1) quality = Math.min(1, quality + 0.1);
+          if (fps < 42) quality = Math.max(0.35, quality - 0.2);
+          else if (fps < 52) quality = Math.max(0.35, quality - 0.1);
+          else if (fps >= 58 && quality < 1) quality = Math.min(1, quality + 0.05);
         }
 
         // Lịch bắn (loạt pháo / giao thừa)
@@ -1299,23 +1279,23 @@
           }
         }
 
-        // Pháo tự bắn liên tục ngay từ khi mở (cứ 4 quả lại có 1 hình mặt cười/động vật)
+        // Pháo tự bắn liên tục ngay từ khi mở (thỉnh thoảng mới có hình: khoảng 1 trong 12 quả)
         if (!reducedMotion && now >= nextAmbient && document.visibilityState === "visible") {
           var remain = TARGET - nowWall();
           var busy = remain > 0 && remain < 60000;
           ambientCount++;
-          if (ambientCount % 4 === 0) {
+          if (ambientCount % 12 === 0) {
             launch(W * rand(0.24, 0.76), H * rand(0.2, 0.4), true,
               SHAPE_CYCLE[shapeIdx++ % SHAPE_CYCLE.length]);
-          } else if (Math.random() < 0.13) {
+          } else if (Math.random() < 0.09) {
             groundFan(0.92);
           } else {
             launch(W * rand(0.1, 0.9), H * rand(0.13, 0.45), Math.random() < 0.2);
-            if (Math.random() < 0.22) {
+            if (Math.random() < 0.12) {
               launch(W * rand(0.1, 0.9), H * rand(0.13, 0.45), Math.random() < 0.15);
             }
           }
-          nextAmbient = now + (busy ? rand(550, 1000) : rand(950, 1700));
+          nextAmbient = now + (busy ? rand(700, 1200) : rand(1250, 2100));
         }
 
         /* --- Vẽ --- */
@@ -1335,7 +1315,7 @@
           rk.x += rk.vx * dt;
           rk.y += rk.vy * dt;
           // Tia lửa đuôi tên lửa
-          if (particles.length < MAX_PARTICLES - 40) {
+          if (particles.length < MAX_PARTICLES - 40 && Math.random() < 0.45 + 0.55 * quality) {
             addParticle(rk.x + rand(-1.5, 1.5), rk.y + rand(0, 3),
               rand(-0.3, 0.3), rand(2.4, 3.8),
               Math.random() < 0.6 ? GOLD : WHITE, rand(1.0, 1.5), rand(11, 19), 0.01, 0.03, 4);
@@ -1362,7 +1342,7 @@
           comet.vy += comet.g * dt;
           comet.x += comet.vx * dt;
           comet.y += comet.vy * dt;
-          if (particles.length < MAX_PARTICLES - 60) {
+          if (particles.length < MAX_PARTICLES - 60 && Math.random() < 0.45 + 0.55 * quality) {
             addParticle(comet.x + rand(-1.2, 1.2), comet.y + rand(-1.2, 1.2),
               rand(-0.25, 0.25), rand(0.6, 1.6),
               Math.random() < 0.55 ? GOLD : comet.hue, rand(1.1, 1.7),
@@ -1445,7 +1425,7 @@
           ctx.arc(p.x, p.y, p.size * 0.52, 0, 6.2832);
           ctx.fill();
           // Phản chiếu lung linh trên mặt nước
-          if (waterY && p.y < waterY - 4 && i % 2 === 0 && p.flag !== 4) {
+          if (waterY && quality > 0.55 && p.y < waterY - 4 && i % 3 === 0 && p.flag !== 4) {
             var ry = waterY + (waterY - p.y) * 0.11;
             if (ry < H - 1) {
               var rAlpha = alpha * 0.3 * (1 - (ry - waterY) / Math.max(1, H - waterY));
@@ -1541,12 +1521,12 @@
         e.stopPropagation();
         lastInteract = performance.now();
         if (audioOn) ensureAudio();
-        barrage(20, 1900);
+        barrage(16, 2100);
       });
       barrageBtn.addEventListener("click", function (e) {
         if (e.detail === 0) { // kích hoạt bằng bàn phím
           lastInteract = performance.now();
-          barrage(20, 1900);
+          barrage(16, 2100);
         }
       });
 
@@ -1554,7 +1534,7 @@
         if (e.code === "Space") {
           e.preventDefault();
           lastInteract = performance.now();
-          barrage(20, 1900);
+          barrage(16, 2100);
         } else if (e.code === "KeyM") {
           musicBtn.click();
         } else if (e.code === "KeyS") {
@@ -1573,8 +1553,8 @@
       unlockAudio();
       // Mấy quả pháo chào mở màn
       setTimeout(function () { launch(W * 0.3, H * 0.3, false); }, 300);
-      setTimeout(function () { launch(W * 0.62, H * 0.28, true, "smiley"); }, 750);
-      setTimeout(function () { launch(W * 0.38, H * 0.36, true, "butterfly"); }, 1350);
+      setTimeout(function () { launch(W * 0.62, H * 0.28, true, "layers"); }, 750);
+      setTimeout(function () { launch(W * 0.38, H * 0.36, true, "kamuro"); }, 1350);
       setTimeout(function () { groundFan(0.95); }, 1750);
     </script>
   </body>
