@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070a24" />
+    <link rel="icon" href="data:," />
+    <title>Pháo Hoa Giao Thừa 2027</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #070a24;
+        color: #fff;
+        font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas { position: fixed; inset: 0; display: block; }
+      #bg { z-index: 0; }
+      #fx { z-index: 1; cursor: crosshair; }
+
+      /* ---------- HUD trên cùng ---------- */
+      #hud {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        z-index: 3;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0;
+        pointer-events: none;
+      }
+      .pill {
+        background: rgba(8, 10, 34, 0.68);
+        border: 1px solid rgba(255, 205, 110, 0.28);
+        border-radius: 999px;
+      }
+      #fpsPill {
+        flex: 0 0 auto;
+        padding: 7px 11px;
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.4px;
+        color: #b9f6c9;
+        white-space: nowrap;
+      }
+      #fpsPill .sep { color: rgba(255,255,255,.45); font-weight: 500; }
+      #fpsPill .shots { color: rgba(255,255,255,.85); }
+      #countPill {
+        flex: 0 1 auto;
+        text-align: center;
+        padding: 7px 20px 8px;
+        border-radius: 18px;
+      }
+      #countLabel {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 2.4px;
+        color: #ffd36e;
+        white-space: nowrap;
+      }
+      #countTime {
+        font-size: clamp(24px, 5.2vw, 36px);
+        font-weight: 800;
+        line-height: 1.12;
+        letter-spacing: 2px;
+        font-variant-numeric: tabular-nums;
+        background: linear-gradient(180deg, #ffffff 20%, #ffd36e 90%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+        white-space: nowrap;
+      }
+      #countPill.final #countTime { animation: pulse 0.5s ease-in-out infinite alternate; }
+      @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+      #countSub {
+        font-size: 11px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.78);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      #soundBtn {
+        flex: 0 0 auto;
+        width: 40px; height: 40px;
+        min-height: 40px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 205, 110, 0.28);
+        background: rgba(8, 10, 34, 0.68);
+        color: rgba(255,255,255,.85);
+        cursor: pointer;
+        pointer-events: auto;
+        padding: 0;
+      }
+      #soundBtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      #soundBtn .waves { display: none; }
+      #soundBtn.on { color: #ffd36e; }
+      #soundBtn.on .waves { display: block; }
+      #soundBtn.on .mute-x { display: none; }
+      button:focus-visible { outline: 2px solid #ffd36e; outline-offset: 2px; }
+
+      /* ---------- Banner năm mới ---------- */
+      #banner {
+        position: fixed;
+        z-index: 2;
+        top: 34%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        width: max-content;
+        max-width: 94vw;
+      }
+      #banner.show { animation: bannerIn 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+      #banner.hide { transition: opacity 1.2s ease; opacity: 0 !important; }
+      @keyframes bannerIn {
+        from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+        to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      }
+      #banner h1 {
+        margin: 0;
+        font-size: clamp(30px, 8vw, 64px);
+        font-weight: 800;
+        line-height: 1.15;
+        background: linear-gradient(180deg, #fff7d6, #ffb52e 55%, #ff5e3a);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+        filter: drop-shadow(0 0 22px rgba(255, 160, 40, 0.45));
+      }
+      #banner p {
+        margin: 6px 0 0;
+        font-size: clamp(13px, 3.4vw, 18px);
+        font-weight: 500;
+        color: rgba(255,255,255,.92);
+        text-shadow: 0 2px 14px rgba(0,0,0,.7);
+      }
+
+      /* ---------- Thanh dưới ---------- */
+      #bottom {
+        position: fixed;
+        z-index: 3;
+        left: 0; right: 0; bottom: 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 14px calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        pointer-events: none;
+      }
+      #hint {
+        margin: 0;
+        padding: 8px 14px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: rgba(255,255,255,.92);
+        text-align: center;
+      }
+      #barrageBtn {
+        pointer-events: auto;
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 52px;
+        padding: 13px 24px;
+        border: none;
+        border-radius: 999px;
+        font-family: inherit;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        color: #fff8e6;
+        background: linear-gradient(135deg, #ff3d5e 0%, #ff7a1a 55%, #ffb52e 100%);
+        box-shadow: 0 6px 26px rgba(255, 110, 30, 0.5), inset 0 1px 0 rgba(255,255,255,.45);
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      }
+      #barrageBtn svg { width: 21px; height: 21px; fill: #fff8e6; flex: 0 0 auto; }
+      #barrageBtn:hover { filter: brightness(1.08); }
+      #barrageBtn:active { transform: scale(0.96); box-shadow: 0 3px 14px rgba(255,110,30,.5); }
+
+      @media (max-width: 560px) {
+        #hud { padding-left: 8px; padding-right: 8px; }
+        #countPill { padding: 6px 12px 7px; border-radius: 15px; }
+        #countLabel { font-size: 8.5px; letter-spacing: 1.6px; }
+        #countSub .vnClock { display: none; }
+        #fpsPill { padding: 6px 8px; font-size: 10px; }
+        #fpsPill .shotsWrap { display: none; }
+        #countTime { font-size: 23px; }
+        #bottom { flex-direction: column; align-items: center; gap: 8px; }
+        #hint { font-size: 11px; padding: 6px 11px; white-space: nowrap; }
+        #barrageBtn { justify-content: center; min-height: 48px; padding: 11px 22px; font-size: 15px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #countPill.final #countTime { animation: none; }
+        #banner.show { animation-duration: 0.01s; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bg" aria-hidden="true"></canvas>
+    <canvas id="fx" aria-label="Bầu trời pháo hoa — chạm hoặc click để bắn pháo hoa"></canvas>
+
+    <div id="hud">
+      <div id="fpsPill" class="pill" title="Khung hình mỗi giây">
+        <span id="fpsNum">60</span> FPS<span class="shotsWrap"> <span class="sep">•</span> <span class="shots"><span id="shotNum">0</span> pháo</span></span>
+      </div>
+
+      <div id="countPill" class="pill" role="timer" aria-label="Đếm ngược tới giao thừa 2027">
+        <div id="countLabel">ĐẾM NGƯỢC GIAO THỪA 2027</div>
+        <div id="countTime">--:--:--</div>
+        <div id="countSub">00:00 • 01/01/2027 <span class="vnClock">• giờ Việt Nam <span id="vnClock">--:--:--</span></span></div>
+      </div>
+
+      <button id="soundBtn" type="button" aria-pressed="false" aria-label="Bật âm thanh pháo hoa" title="Âm thanh">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"></path>
+          <path class="waves" d="M15.5 9.5a4 4 0 0 1 0 5"></path>
+          <path class="waves" d="M18 7a7.5 7.5 0 0 1 0 10"></path>
+          <path class="mute-x" d="m16 9.5 5 5"></path>
+          <path class="mute-x" d="m21 9.5-5 5"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div id="banner" aria-live="polite">
+      <h1>Chúc mừng năm mới 2027!</h1>
+      <p>An khang thịnh vượng • Vạn sự như ý</p>
+    </div>
+
+    <div id="bottom">
+      <p id="hint" class="pill">Chạm/click bất cứ đâu để bắn pháo hoa, kéo để bắn liên tục.</p>
+      <button id="barrageBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l1.7 5.1 4.6-2.7-2.7 4.6 5.1 1.7-5.1 1.7 2.7 4.6-4.6-2.7L12 19.2l-1.7-5.1-4.6 2.7 2.7-4.6L3.3 10.5l5.1-1.7L5.7 4.2l4.6 2.7zM12 20.6l1 2.4-1-.7-1 .7z"/></svg>
+        Bắn loạt pháo lớn
+      </button>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ================= Hằng số & trạng thái ================= */
+      // 00:00 ngày 01/01/2027 giờ Việt Nam (Asia/Bangkok, UTC+7) = 17:00 UTC 31/12/2026
+      var TARGET = Date.UTC(2026, 11, 31, 17, 0, 0);
+      var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      var bg = document.getElementById("bg");
+      var fx = document.getElementById("fx");
+      var bctx = bg.getContext("2d");
+      var ctx = fx.getContext("2d");
+      var fpsNum = document.getElementById("fpsNum");
+      var shotNum = document.getElementById("shotNum");
+      var countPill = document.getElementById("countPill");
+      var countLabel = document.getElementById("countLabel");
+      var countTime = document.getElementById("countTime");
+      var vnClock = document.getElementById("vnClock");
+      var banner = document.getElementById("banner");
+      var barrageBtn = document.getElementById("barrageBtn");
+      var soundBtn = document.getElementById("soundBtn");
+
+      var W = 0, H = 0, DPR = 1;
+      var particles = [];
+      var rockets = [];
+      var schedule = []; // {at, x, y, big}
+      var shots = 0;
+      var quality = 1; // 0.55 .. 1, tự giảm nếu máy yếu để giữ 60 FPS
+      var lastInteract = 0;
+      var nextAmbient = performance.now() + 2600;
+      var celebrated = false;
+      var celebrateUntil = 0;
+
+      /* ================= Màu sắc (tính sẵn, không tạo chuỗi mỗi khung) ================= */
+      var HUES = [0, 24, 45, 95, 140, 185, 215, 262, 305, 335];
+      var COL = [], COL_LIGHT = [], GLOW = [];
+      (function buildColors() {
+        for (var i = 0; i < HUES.length; i++) {
+          var h = HUES[i];
+          COL.push("hsl(" + h + ",100%,62%)");
+          COL_LIGHT.push("hsl(" + h + ",100%,86%)");
+          GLOW.push(makeGlow("hsla(" + h + ",100%,68%,"));
+        }
+        // Chỉ số cuối = trắng
+        COL.push("hsl(48,100%,92%)");
+        COL_LIGHT.push("#ffffff");
+        GLOW.push(makeGlow("hsla(48,100%,88%,"));
+      })();
+      var WHITE = HUES.length;
+      var GOLD = 2, RED = 0, PINK = 9;
+
+      function makeGlow(prefix) {
+        var c = document.createElement("canvas");
+        c.width = c.height = 48;
+        var g = c.getContext("2d");
+        var grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+        grad.addColorStop(0, prefix + "0.85)");
+        grad.addColorStop(0.35, prefix + "0.32)");
+        grad.addColorStop(1, prefix + "0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 48, 48);
+        return c;
+      }
+
+      function rand(a, b) { return a + Math.random() * (b - a); }
+      function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+      function pickHue() { return randInt(0, HUES.length - 1); }
+      function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+      /* ================= Nền trời đêm (vẽ 1 lần khi đổi kích thước) ================= */
+      function seededRandom(seed) {
+        return function () {
+          seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+          var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function drawBackground() {
+        var rnd = seededRandom(20270101);
+        bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        // Bầu trời
+        var sky = bctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#04061a");
+        sky.addColorStop(0.45, "#0a0f33");
+        sky.addColorStop(0.78, "#1c1547");
+        sky.addColorStop(1, "#2a1a4a");
+        bctx.fillStyle = sky;
+        bctx.fillRect(0, 0, W, H);
+
+        // Ánh sáng ấm nơi chân trời
+        var horizon = bctx.createRadialGradient(W * 0.5, H * 1.02, 0, W * 0.5, H * 1.02, W * 0.75);
+        horizon.addColorStop(0, "rgba(255,140,60,0.20)");
+        horizon.addColorStop(0.5, "rgba(255,90,90,0.07)");
+        horizon.addColorStop(1, "rgba(255,90,90,0)");
+        bctx.fillStyle = horizon;
+        bctx.fillRect(0, 0, W, H);
+
+        // Sao
+        for (var i = 0; i < 200; i++) {
+          var sx = rnd() * W, sy = Math.pow(rnd(), 1.4) * H * 0.72;
+          var sr = rnd() < 0.08 ? 1.7 : rnd() * 1.1 + 0.3;
+          bctx.globalAlpha = 0.25 + rnd() * 0.75;
+          bctx.fillStyle = rnd() < 0.15 ? "#ffe9b8" : rnd() < 0.2 ? "#bcd6ff" : "#ffffff";
+          bctx.beginPath();
+          bctx.arc(sx, sy, sr, 0, 6.2832);
+          bctx.fill();
+        }
+        bctx.globalAlpha = 1;
+
+        // Trăng
+        var mx = W * 0.855, my = H * 0.17, mr = clamp(Math.min(W, H) * 0.038, 16, 34);
+        var moonGlow = bctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4.2);
+        moonGlow.addColorStop(0, "rgba(255,240,200,0.20)");
+        moonGlow.addColorStop(0.55, "rgba(255,240,200,0.06)");
+        moonGlow.addColorStop(1, "rgba(255,240,200,0)");
+        bctx.fillStyle = moonGlow;
+        bctx.fillRect(mx - mr * 4.2, my - mr * 4.2, mr * 8.4, mr * 8.4);
+        bctx.fillStyle = "#fdf3d0";
+        bctx.beginPath(); bctx.arc(mx, my, mr, 0, 6.2832); bctx.fill();
+        bctx.fillStyle = "rgba(220,200,150,0.5)";
+        bctx.beginPath(); bctx.arc(mx - mr * 0.35, my - mr * 0.2, mr * 0.18, 0, 6.2832); bctx.fill();
+        bctx.beginPath(); bctx.arc(mx + mr * 0.3, my + mr * 0.38, mr * 0.13, 0, 6.2832); bctx.fill();
+        bctx.beginPath(); bctx.arc(mx + mr * 0.45, my - mr * 0.45, mr * 0.1, 0, 6.2832); bctx.fill();
+
+        var waterY = H - Math.max(22, H * 0.035);
+
+        // Dãy núi xa
+        bctx.fillStyle = "#10163d";
+        bctx.beginPath();
+        bctx.moveTo(0, waterY);
+        var peaks = 9;
+        for (var p = 0; p <= peaks; p++) {
+          bctx.lineTo((W / peaks) * p, waterY - H * (0.05 + rnd() * 0.09));
+        }
+        bctx.lineTo(W, waterY);
+        bctx.closePath();
+        bctx.fill();
+
+        // Nhà cao tầng
+        var x = -10;
+        while (x < W + 10) {
+          var bw = 26 + rnd() * 44;
+          var bh = H * (0.07 + rnd() * 0.17);
+          var by = waterY - bh;
+          bctx.fillStyle = rnd() < 0.5 ? "#070b22" : "#0a0f2a";
+          bctx.fillRect(x, by, bw, bh);
+          if (rnd() < 0.3) { // ăng-ten + đèn đỏ
+            bctx.fillRect(x + bw / 2 - 1, by - 12, 2, 12);
+            bctx.fillStyle = "rgba(255,70,70,0.95)";
+            bctx.beginPath(); bctx.arc(x + bw / 2, by - 13, 2, 0, 6.2832); bctx.fill();
+          }
+          // Cửa sổ sáng đèn
+          var cols = Math.max(2, Math.floor(bw / 11));
+          var rows = Math.max(3, Math.floor(bh / 15));
+          for (var cx = 0; cx < cols; cx++) {
+            for (var cy = 0; cy < rows; cy++) {
+              if (rnd() < 0.42) {
+                bctx.fillStyle = rnd() < 0.75 ? "rgba(255,205,110,0.9)" : "rgba(160,220,255,0.85)";
+                bctx.globalAlpha = 0.35 + rnd() * 0.65;
+                bctx.fillRect(x + 5 + cx * 11, by + 7 + cy * 15, 4.5, 6);
+              }
+            }
+          }
+          bctx.globalAlpha = 1;
+          x += bw + 3 + rnd() * 10;
+        }
+
+        drawPagoda(Math.max(W * 0.075, 54), waterY, clamp(H * 0.3, 110, 250));
+
+        // Mặt nước + phản chiếu
+        var water = bctx.createLinearGradient(0, waterY, 0, H);
+        water.addColorStop(0, "#0d1238");
+        water.addColorStop(1, "#05071c");
+        bctx.fillStyle = water;
+        bctx.fillRect(0, waterY, W, H - waterY);
+        for (var r = 0; r < 90; r++) {
+          var rx = rnd() * W;
+          var ry = waterY + 3 + rnd() * (H - waterY - 6);
+          var rw = 8 + rnd() * 42;
+          bctx.fillStyle = rnd() < 0.7 ? "rgba(255,190,100,0.35)" : "rgba(140,200,255,0.3)";
+          bctx.globalAlpha = 0.15 + rnd() * 0.5;
+          bctx.fillRect(rx, ry, rw, 1.4);
+        }
+        bctx.globalAlpha = 1;
+      }
+
+      // Chùa nhiều tầng mái cong — bóng đen phía trước
+      function drawPagoda(cx, baseY, totalH) {
+        var tiers = 5;
+        var tierH = totalH / tiers;
+        bctx.fillStyle = "#05081a";
+        for (var i = 0; i < tiers; i++) {
+          var t = i / tiers; // 0 dưới cùng → 1 trên cùng
+          var bodyW = totalH * 0.34 * (1 - t * 0.55);
+          var roofW = bodyW * 1.75;
+          var yTop = baseY - tierH * (i + 1);
+          var yBody = yTop + tierH * 0.42;
+          // Thân tầng
+          bctx.fillRect(cx - bodyW / 2, yBody, bodyW, tierH * 0.58);
+          // Mái cong vểnh hai đầu
+          bctx.beginPath();
+          bctx.moveTo(cx - roofW / 2, yBody - tierH * 0.16);
+          bctx.quadraticCurveTo(cx - roofW * 0.28, yBody + tierH * 0.06, cx, yTop + tierH * 0.1);
+          bctx.quadraticCurveTo(cx + roofW * 0.28, yBody + tierH * 0.06, cx + roofW / 2, yBody - tierH * 0.16);
+          bctx.quadraticCurveTo(cx + roofW * 0.3, yBody + tierH * 0.22, cx, yBody + tierH * 0.16);
+          bctx.quadraticCurveTo(cx - roofW * 0.3, yBody + tierH * 0.22, cx - roofW / 2, yBody - tierH * 0.16);
+          bctx.closePath();
+          bctx.fill();
+          // Ô cửa sáng
+          bctx.fillStyle = "rgba(255,190,90,0.95)";
+          bctx.fillRect(cx - 2, yBody + tierH * 0.22, 4, tierH * 0.24);
+          bctx.fillStyle = "#05081a";
+        }
+        // Chóp
+        bctx.beginPath();
+        bctx.moveTo(cx - 3, baseY - totalH);
+        bctx.lineTo(cx, baseY - totalH - totalH * 0.09);
+        bctx.lineTo(cx + 3, baseY - totalH);
+        bctx.closePath();
+        bctx.fill();
+        bctx.fillStyle = "rgba(255,210,110,0.95)";
+        bctx.beginPath();
+        bctx.arc(cx, baseY - totalH - totalH * 0.1, 2.6, 0, 6.2832);
+        bctx.fill();
+      }
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        // Giới hạn tổng số pixel để giữ 60 FPS trên màn hình lớn
+        var maxPixels = 2600000;
+        if (W * H * DPR * DPR > maxPixels) DPR = Math.sqrt(maxPixels / (W * H));
+        DPR = Math.max(DPR, 1);
+        [bg, fx].forEach(function (c) {
+          c.width = Math.round(W * DPR);
+          c.height = Math.round(H * DPR);
+          c.style.width = W + "px";
+          c.style.height = H + "px";
+        });
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        drawBackground();
+      }
+      window.addEventListener("resize", resize);
+      window.addEventListener("orientationchange", function () { setTimeout(resize, 60); });
+
+      /* ================= Âm thanh tổng hợp (tùy chọn) ================= */
+      var audioOn = false, actx = null, noiseBuf = null, lastBoomAt = 0;
+      function ensureAudio() {
+        if (actx) { if (actx.state === "suspended") actx.resume(); return; }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        actx = new AC();
+        noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      function playLaunch() {
+        if (!audioOn || !actx) return;
+        var t = actx.currentTime;
+        var src = actx.createBufferSource(); src.buffer = noiseBuf;
+        var bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 2.5;
+        bp.frequency.setValueAtTime(500, t);
+        bp.frequency.exponentialRampToValueAtTime(2200, t + 0.45);
+        var g = actx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.045, t + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        src.connect(bp); bp.connect(g); g.connect(actx.destination);
+        src.start(t); src.stop(t + 0.55);
+      }
+      function playBoom(big) {
+        if (!audioOn || !actx) return;
+        var now = performance.now();
+        if (now - lastBoomAt < 80) return;
+        lastBoomAt = now;
+        var t = actx.currentTime;
+        var src = actx.createBufferSource(); src.buffer = noiseBuf;
+        var lp = actx.createBiquadFilter(); lp.type = "lowpass";
+        lp.frequency.setValueAtTime(big ? 900 : 650, t);
+        lp.frequency.exponentialRampToValueAtTime(55, t + 0.65);
+        var g = actx.createGain();
+        g.gain.setValueAtTime(big ? 0.5 : 0.32, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+        src.connect(lp); lp.connect(g); g.connect(actx.destination);
+        src.start(t); src.stop(t + 0.8);
+        var osc = actx.createOscillator(); osc.type = "sine";
+        osc.frequency.setValueAtTime(95, t);
+        osc.frequency.exponentialRampToValueAtTime(34, t + 0.5);
+        var og = actx.createGain();
+        og.gain.setValueAtTime(big ? 0.4 : 0.25, t);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        osc.connect(og); og.connect(actx.destination);
+        osc.start(t); osc.stop(t + 0.6);
+      }
+      soundBtn.addEventListener("click", function () {
+        audioOn = !audioOn;
+        if (audioOn) ensureAudio();
+        soundBtn.classList.toggle("on", audioOn);
+        soundBtn.setAttribute("aria-pressed", String(audioOn));
+        soundBtn.setAttribute("aria-label", audioOn ? "Tắt âm thanh pháo hoa" : "Bật âm thanh pháo hoa");
+        if (audioOn) launch(W * rand(0.3, 0.7), H * rand(0.22, 0.4), false);
+      });
+
+      /* ================= Pháo hoa ================= */
+      var MAX_PARTICLES = 950;
+
+      function launch(tx, ty, big) {
+        tx = clamp(tx, 24, W - 24);
+        ty = clamp(ty, H * 0.06, H - 110);
+        var sx = clamp(tx + rand(-70, 70), 16, W - 16);
+        var sy = H - Math.max(26, H * 0.04);
+        var dist = Math.hypot(tx - sx, ty - sy);
+        var T = clamp(dist / 11, 34, 62); // số khung bay
+        var g = 0.11;
+        rockets.push({
+          x: sx, y: sy, tx: tx, ty: ty,
+          vx: (tx - sx) / T,
+          vy: (ty - sy) / T - 0.5 * g * T,
+          g: g, life: 0, T: T,
+          hue: pickHue(), big: !!big
+        });
+        shots++;
+        playLaunch();
+      }
+
+      function addParticle(x, y, vx, vy, hue, size, life, grav, drag, flag) {
+        if (particles.length >= MAX_PARTICLES) return;
+        particles.push({
+          x: x, y: y, vx: vx, vy: vy, hue: hue, size: size,
+          life: 1, decay: 1 / life, grav: grav, drag: drag,
+          flag: flag || 0, seed: Math.random() * 100
+        });
+      }
+      // flag: 1 = nổ lách tách khi tàn, 2 = nhấp nháy
+
+      function explode(x, y, hue, big) {
+        playBoom(big);
+        var scale = clamp(Math.min(W, H) / 680, 0.62, 1.18) * (big ? 1.38 : 1);
+        var room = clamp((MAX_PARTICLES - particles.length) / 500, 0.25, 1);
+        var n = Math.round((big ? rand(150, 190) : rand(85, 125)) * quality * room);
+        var roll = Math.random();
+        var hue2 = pickHue();
+        var i, a, sp;
+
+        if (roll < 0.13) {
+          // Vòng tròn kép hai màu
+          for (i = 0; i < n; i++) {
+            a = (i / n) * 6.2832;
+            sp = 4.6 * scale * rand(0.97, 1.03);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue, rand(1.7, 2.4), rand(62, 84), 0.028, 0.012, 0);
+          }
+          var n2 = Math.round(n * 0.55);
+          for (i = 0; i < n2; i++) {
+            a = (i / n2) * 6.2832 + 0.12;
+            sp = 2.7 * scale * rand(0.97, 1.03);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue2, rand(1.5, 2.1), rand(58, 80), 0.028, 0.012, 2);
+          }
+        } else if (roll < 0.26) {
+          // Liễu rủ vàng — rơi chậm, đuôi dài
+          for (i = 0; i < n; i++) {
+            a = Math.random() * 6.2832;
+            sp = (1.6 + Math.pow(Math.random(), 0.6) * 3.4) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 0.5,
+              Math.random() < 0.8 ? GOLD : WHITE, rand(1.5, 2.2), rand(105, 165), 0.045, 0.016, 0);
+          }
+        } else if (roll < 0.36) {
+          // Trái tim
+          var hn = Math.round(n * 0.9);
+          for (i = 0; i < hn; i++) {
+            a = (i / hn) * 6.2832;
+            var hx = 16 * Math.pow(Math.sin(a), 3);
+            var hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+            sp = 0.30 * scale * rand(0.96, 1.04);
+            addParticle(x, y, hx * sp, -hy * sp, Math.random() < 0.75 ? PINK : RED,
+              rand(1.7, 2.4), rand(70, 95), 0.02, 0.011, 0);
+          }
+        } else if (roll < 0.44) {
+          // Ngôi sao 5 cánh
+          var sn = Math.round(n * 0.95);
+          for (i = 0; i < sn; i++) {
+            var t = (i / sn) * 10;
+            var seg = Math.floor(t), ft = t - seg;
+            var a1 = -Math.PI / 2 + seg * (Math.PI / 5);
+            var a2 = -Math.PI / 2 + (seg + 1) * (Math.PI / 5);
+            var r1 = seg % 2 === 0 ? 5.0 : 2.1;
+            var r2 = (seg + 1) % 2 === 0 ? 5.0 : 2.1;
+            var px = (Math.cos(a1) * r1) * (1 - ft) + (Math.cos(a2) * r2) * ft;
+            var py = (Math.sin(a1) * r1) * (1 - ft) + (Math.sin(a2) * r2) * ft;
+            addParticle(x, y, px * scale, py * scale, Math.random() < 0.8 ? GOLD : hue,
+              rand(1.6, 2.3), rand(66, 90), 0.024, 0.011, 2);
+          }
+        } else if (roll < 0.58) {
+          // Hai màu xen kẽ + lách tách
+          for (i = 0; i < n; i++) {
+            a = Math.random() * 6.2832;
+            sp = (0.8 + Math.pow(Math.random(), 0.55) * 4.4) * scale;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, i % 2 ? hue : hue2,
+              rand(1.6, 2.5), rand(58, 92), 0.032, 0.013, Math.random() < 0.3 ? 1 : 0);
+          }
+        } else {
+          // Mẫu đơn rực rỡ nhiều màu / một màu
+          var rainbow = Math.random() < 0.4;
+          for (i = 0; i < n; i++) {
+            a = Math.random() * 6.2832;
+            sp = (0.7 + Math.pow(Math.random(), 0.5) * 4.7) * scale;
+            var ph = rainbow ? pickHue() : (Math.random() < 0.12 ? WHITE : hue);
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, ph,
+              rand(1.6, 2.6), rand(55, 95), 0.034, 0.013, Math.random() < 0.18 ? 1 : 0);
+          }
+        }
+
+        // Chớp sáng ở tâm vụ nổ
+        addParticle(x, y, 0, 0, WHITE, big ? 15 : 10, 7, 0, 0, 3);
+      }
+
+      function barrage(count, spreadMs) {
+        var now = performance.now();
+        for (var i = 0; i < count; i++) {
+          schedule.push({
+            at: now + (spreadMs * i) / count + rand(0, 140),
+            x: W * rand(0.08, 0.92),
+            y: H * rand(0.12, 0.48),
+            big: Math.random() < 0.45
+          });
+        }
+        // Màn kết: 5 quả lớn cùng lúc ở giữa trời
+        for (var j = 0; j < 5; j++) {
+          schedule.push({
+            at: now + spreadMs + 250,
+            x: W * (0.18 + j * 0.16),
+            y: H * rand(0.16, 0.34),
+            big: true
+          });
+        }
+      }
+
+      function celebrate() {
+        celebrated = true;
+        celebrateUntil = performance.now() + 26000;
+        countLabel.textContent = "CHÚC MỪNG NĂM MỚI 2027";
+        banner.classList.remove("hide");
+        banner.classList.add("show");
+        setTimeout(function () { banner.classList.add("hide"); }, 11000);
+        barrage(26, 2600);
+        var waves = 0;
+        var iv = setInterval(function () {
+          waves++;
+          if (waves > 7 || performance.now() > celebrateUntil) { clearInterval(iv); return; }
+          barrage(16, 2000);
+        }, 3200);
+      }
+
+      /* ================= Vòng lặp chính ================= */
+      var lastT = performance.now();
+      var frameCount = 0, fpsWindowStart = performance.now(), fps = 60;
+      var fpsWarmupUntil = performance.now() + 900;
+
+      function frame(now) {
+        requestAnimationFrame(frame);
+        var dtMs = now - lastT;
+        lastT = now;
+        if (dtMs > 100) dtMs = 100;
+        var dt = clamp(dtMs / 16.667, 0.2, 2.4); // đơn vị khung 60 FPS
+
+        // Đo FPS + tự chỉnh chất lượng (bỏ qua lúc mới tải trang)
+        if (now < fpsWarmupUntil) { frameCount = 0; fpsWindowStart = now; }
+        frameCount++;
+        if (now - fpsWindowStart >= 500) {
+          fps = Math.round((frameCount * 1000) / (now - fpsWindowStart));
+          frameCount = 0;
+          fpsWindowStart = now;
+          fpsNum.textContent = fps;
+          fpsNum.parentElement.style.color = fps >= 50 ? "#b9f6c9" : fps >= 35 ? "#ffe08a" : "#ffb0a0";
+          shotNum.textContent = shots;
+          if (fps < 45 && quality > 0.55) quality = Math.max(0.55, quality - 0.15);
+          else if (fps >= 57 && quality < 1) quality = Math.min(1, quality + 0.1);
+        }
+
+        // Lịch bắn (loạt pháo / giao thừa)
+        for (var s = schedule.length - 1; s >= 0; s--) {
+          if (now >= schedule[s].at) {
+            launch(schedule[s].x, schedule[s].y, schedule[s].big);
+            schedule.splice(s, 1);
+          }
+        }
+
+        // Pháo tự bắn lác đác khi rảnh tay
+        if (!reducedMotion && now >= nextAmbient && document.visibilityState === "visible") {
+          var remain = TARGET - nowWall();
+          var busy = remain > 0 && remain < 60000;
+          if (now - lastInteract > 3500 || busy) {
+            launch(W * rand(0.12, 0.88), H * rand(0.14, 0.45), Math.random() < 0.18);
+          }
+          nextAmbient = now + (busy ? rand(900, 1600) : rand(3400, 6200));
+        }
+
+        /* --- Vẽ --- */
+        // Mờ dần khung trước để tạo đuôi sáng (xóa dần, giữ nguyên nền)
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(0,0,0," + (1 - Math.pow(0.80, dt)).toFixed(3) + ")";
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+
+        // Tên lửa bay lên
+        for (var r = rockets.length - 1; r >= 0; r--) {
+          var rk = rockets[r];
+          rk.life += dt;
+          rk.vy += rk.g * dt;
+          rk.x += rk.vx * dt;
+          rk.y += rk.vy * dt;
+          // Tia lửa đuôi tên lửa
+          if (particles.length < MAX_PARTICLES - 40) {
+            addParticle(rk.x + rand(-1.5, 1.5), rk.y + rand(0, 3),
+              rand(-0.3, 0.3), rand(2.4, 3.8),
+              Math.random() < 0.6 ? GOLD : WHITE, rand(1.0, 1.5), rand(11, 19), 0.01, 0.03, 4);
+          }
+          var gs = rk.big ? 30 : 22;
+          ctx.globalAlpha = 0.9;
+          ctx.drawImage(GLOW[rk.hue], rk.x - gs / 2, rk.y - gs / 2, gs, gs);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(rk.x, rk.y, rk.big ? 2.6 : 2, 0, 6.2832);
+          ctx.fill();
+
+          if (rk.life >= rk.T || rk.vy >= -0.4) {
+            rockets.splice(r, 1);
+            explode(rk.tx, rk.ty, rk.hue, rk.big);
+          }
+        }
+
+        // Hạt pháo
+        for (var i = particles.length - 1; i >= 0; i--) {
+          var p = particles[i];
+          p.life -= p.decay * dt;
+          if (p.life <= 0) {
+            if (p.flag === 1 && particles.length < MAX_PARTICLES - 10) {
+              for (var c = 0; c < 3; c++) {
+                var ca = Math.random() * 6.2832, cs = rand(0.5, 1.5);
+                addParticle(p.x, p.y, Math.cos(ca) * cs, Math.sin(ca) * cs,
+                  Math.random() < 0.6 ? GOLD : WHITE, 1.1, rand(10, 20), 0.02, 0.02, 0);
+              }
+            }
+            particles[i] = particles[particles.length - 1];
+            particles.pop();
+            continue;
+          }
+          var dragK = 1 - p.drag * dt;
+          p.vx *= dragK;
+          p.vy = p.vy * dragK + p.grav * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          var alpha = p.life < 0.35 ? p.life / 0.35 : 1;
+          if (p.flag === 2) alpha *= (Math.sin(now * 0.045 + p.seed) > 0 ? 1 : 0.12);
+          if (p.flag === 4) alpha *= 0.55; // vệt đuôi tên lửa mờ hơn
+          if (p.flag === 3) {
+            // Chớp sáng tâm nổ
+            var fs = p.size * 9 * p.life;
+            ctx.globalAlpha = 0.75 * p.life;
+            ctx.drawImage(GLOW[WHITE], p.x - fs / 2, p.y - fs / 2, fs, fs);
+            continue;
+          }
+          // Vệt sáng theo hướng bay
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = COL[p.hue];
+          ctx.lineWidth = p.size;
+          ctx.beginPath();
+          ctx.moveTo(p.x - p.vx * 1.7, p.y - p.vy * 1.7);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+          // Đầu hạt sáng
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = COL_LIGHT[p.hue];
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.52, 0, 6.2832);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* ================= Đếm ngược ================= */
+      function nowWall() { return Date.now(); }
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+      var vnFmt = null;
+      try {
+        vnFmt = new Intl.DateTimeFormat("vi-VN", {
+          timeZone: "Asia/Bangkok", hour12: false,
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        });
+      } catch (e) { vnFmt = null; }
+
+      var lastShownSec = -1;
+      function tickCountdown() {
+        var now = Date.now();
+        var remain = TARGET - now;
+        if (vnFmt) vnClock.textContent = vnFmt.format(new Date(now));
+
+        if (remain <= 0) {
+          countTime.textContent = "00:00:00";
+          countPill.classList.remove("final");
+          if (!celebrated) celebrate();
+          return;
+        }
+        var totalSec = Math.ceil(remain / 1000);
+        if (totalSec !== lastShownSec) {
+          // 10 giây cuối: mỗi giây một quả pháo + số đếm nhấp nháy
+          if (totalSec <= 10 && lastShownSec !== -1) {
+            launch(W * rand(0.25, 0.75), H * rand(0.18, 0.4), totalSec <= 3);
+          }
+          lastShownSec = totalSec;
+        }
+        countPill.classList.toggle("final", totalSec <= 10);
+        var days = Math.floor(totalSec / 86400);
+        var h = Math.floor((totalSec % 86400) / 3600);
+        var m = Math.floor((totalSec % 3600) / 60);
+        var s = totalSec % 60;
+        countTime.textContent = (days > 0 ? days + " ngày " : "") + pad(h) + ":" + pad(m) + ":" + pad(s);
+      }
+      setInterval(tickCountdown, 200);
+
+      /* ================= Tương tác ================= */
+      var pointerDown = false, lastDragAt = 0, lastDragX = 0, lastDragY = 0;
+
+      function fireAt(x, y) {
+        lastInteract = performance.now();
+        if (audioOn) ensureAudio();
+        launch(x, y, Math.random() < 0.14);
+      }
+
+      window.addEventListener("pointerdown", function (e) {
+        if (e.target.closest && e.target.closest("button")) return;
+        pointerDown = true;
+        lastDragAt = performance.now();
+        lastDragX = e.clientX; lastDragY = e.clientY;
+        fireAt(e.clientX, e.clientY);
+      });
+      window.addEventListener("pointermove", function (e) {
+        if (!pointerDown) return;
+        var now = performance.now();
+        var dist = Math.hypot(e.clientX - lastDragX, e.clientY - lastDragY);
+        if (now - lastDragAt > 115 && dist > 26) {
+          lastDragAt = now;
+          lastDragX = e.clientX; lastDragY = e.clientY;
+          fireAt(e.clientX, e.clientY);
+        }
+      });
+      ["pointerup", "pointercancel", "blur"].forEach(function (ev) {
+        window.addEventListener(ev, function () { pointerDown = false; });
+      });
+      window.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      barrageBtn.addEventListener("pointerdown", function (e) {
+        e.stopPropagation();
+        lastInteract = performance.now();
+        if (audioOn) ensureAudio();
+        barrage(20, 1900);
+      });
+      barrageBtn.addEventListener("click", function (e) {
+        if (e.detail === 0) { // kích hoạt bằng bàn phím
+          lastInteract = performance.now();
+          barrage(20, 1900);
+        }
+      });
+
+      window.addEventListener("keydown", function (e) {
+        if (e.code === "Space") {
+          e.preventDefault();
+          lastInteract = performance.now();
+          barrage(20, 1900);
+        } else if (e.code === "KeyF" || e.code === "Enter") {
+          fireAt(W * rand(0.15, 0.85), H * rand(0.14, 0.45));
+        }
+      });
+
+      /* ================= Khởi động ================= */
+      resize();
+      tickCountdown();
+      requestAnimationFrame(frame);
+      // Mấy quả pháo chào mở màn
+      setTimeout(function () { launch(W * 0.3, H * 0.3, false); }, 350);
+      setTimeout(function () { launch(W * 0.68, H * 0.24, true); }, 800);
+      setTimeout(function () { launch(W * 0.5, H * 0.38, false); }, 1250);
+    </script>
+  </body>
+</html>
