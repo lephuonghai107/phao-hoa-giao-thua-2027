@@ -189,6 +189,60 @@
         color: rgba(255,255,255,.92);
         text-align: center;
       }
+      /* Chọn kiểu pháo + tên kiểu vừa bắn */
+      #typeBox {
+        pointer-events: auto;
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+      #lastType {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        color: #fff3d6;
+        white-space: nowrap;
+      }
+      #lastTypeDot {
+        width: 9px; height: 9px;
+        border-radius: 50%;
+        background: #ffd36e;
+        box-shadow: 0 0 9px currentColor;
+        flex: 0 0 auto;
+      }
+      #lastType.pop { animation: typePop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+      @keyframes typePop { from { transform: scale(0.88); } to { transform: scale(1); } }
+      #typeSelectWrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px 6px 13px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: rgba(255,255,255,.9);
+        white-space: nowrap;
+      }
+      #typeSelect {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffe9b0;
+        background: rgba(255, 190, 80, 0.14);
+        border: 1px solid rgba(255, 205, 110, 0.45);
+        border-radius: 999px;
+        padding: 6px 8px;
+        max-width: 52vw;
+        cursor: pointer;
+        outline: none;
+      }
+      #typeSelect:focus-visible { outline: 2px solid #ffd36e; outline-offset: 2px; }
+      #typeSelect option { background: #10143a; color: #fff; }
       #barrageBtn {
         pointer-events: auto;
         flex: 0 0 auto;
@@ -222,13 +276,17 @@
         #fpsPill .shotsWrap { display: none; }
         #countTime { font-size: 23px; }
         #bottom { flex-direction: column; align-items: center; gap: 8px; }
-        #hint { font-size: 11px; padding: 6px 11px; max-width: 94vw; }
+        #hint { display: none; }
+        #typeBox { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; }
+        #lastType { font-size: 11.5px; padding: 6px 10px; }
+        #typeSelectWrap { font-size: 12px; padding: 5px 6px 5px 11px; }
         .iconBtn { width: 38px; height: 38px; min-height: 38px; }
         #topBtns { gap: 6px; }
         #barrageBtn { justify-content: center; min-height: 48px; padding: 11px 22px; font-size: 15px; }
       }
       @media (prefers-reduced-motion: reduce) {
         #countPill.final #countTime { animation: none; }
+        #lastType.pop { animation: none; }
         #banner.show { animation-duration: 0.01s; }
         #musicBtn.on svg { animation: none; }
       }
@@ -277,7 +335,26 @@
     </div>
 
     <div id="bottom">
-      <p id="hint" class="pill">Pháo tự bắn kèm nhạc piano Happy New Year — chạm/click để bắn thêm, kéo bắn liên tục.</p>
+      <div id="typeBox">
+        <div id="lastType" class="pill" aria-live="polite" title="Kiểu pháo vừa bắn"><span id="lastTypeDot"></span><span id="lastTypeName">Sắp trình diễn 11 kiểu pháo…</span></div>
+        <label id="typeSelectWrap" class="pill" for="typeSelect">Kiểu pháo
+          <select id="typeSelect" aria-label="Chọn kiểu pháo hoa">
+            <option value="random" selected>Ngẫu nhiên (luân phiên)</option>
+            <option value="layers">Cầu nhiều lớp</option>
+            <option value="kamuro">Liễu vàng khổng lồ</option>
+            <option value="palm">Cọ xoè</option>
+            <option value="tassel">Mưa tua nhiều màu</option>
+            <option value="canopy">Hồng trắng phủ trời</option>
+            <option value="ring">Vòng đôi</option>
+            <option value="chrys">Cúc đổi màu</option>
+            <option value="crossette">Crossette tách chéo</option>
+            <option value="heart">Tim</option>
+            <option value="star">Sao</option>
+            <option value="peony">Mẫu đơn cầu vồng</option>
+          </select>
+        </label>
+      </div>
+      <p id="hint" class="pill">Pháo tự bắn kèm nhạc piano — chạm/click để bắn thêm theo kiểu đã chọn.</p>
       <button id="barrageBtn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l1.7 5.1 4.6-2.7-2.7 4.6 5.1 1.7-5.1 1.7 2.7 4.6-4.6-2.7L12 19.2l-1.7-5.1-4.6 2.7 2.7-4.6L3.3 10.5l5.1-1.7L5.7 4.2l4.6 2.7zM12 20.6l1 2.4-1-.7-1 .7z"/></svg>
         Bắn loạt pháo lớn
@@ -306,6 +383,11 @@
       var barrageBtn = document.getElementById("barrageBtn");
       var soundBtn = document.getElementById("soundBtn");
       var musicBtn = document.getElementById("musicBtn");
+      var typeSelect = document.getElementById("typeSelect");
+      var lastTypeEl = document.getElementById("lastType");
+      var lastTypeDot = document.getElementById("lastTypeDot");
+      var lastTypeName = document.getElementById("lastTypeName");
+      var selectedType = "random"; // "random" = luân phiên đều 11 kiểu, còn lại = bắn đúng kiểu đã chọn
 
       var W = 0, H = 0, DPR = 1, renderScale = 1, lastScaleAt = 0, particleCap = 520;
       var particles = [];
@@ -1140,6 +1222,9 @@
       function launch(tx, ty, big, forcedType) {
         tx = clamp(tx, 24, W - 24);
         ty = clamp(ty, H * 0.06, H - 110);
+        // Chốt kiểu ngay khi phóng: kiểu ép sẵn (trình diễn/hình) > kiểu người dùng chọn > luân phiên đều
+        var type = forcedType || (selectedType !== "random" ? selectedType : nextType());
+        if (FIREWORK_TYPES.indexOf(type) >= 0) lastType = type;
         var sx = clamp(tx + rand(-70, 70), 16, W - 16);
         var sy = (waterY || H - 30) + 4;
         var dist = Math.hypot(tx - sx, ty - sy);
@@ -1150,7 +1235,9 @@
           vx: (tx - sx) / T,
           vy: (ty - sy) / T - 0.5 * g * T,
           g: g, life: 0, T: T,
-          hue: pickHue(), big: !!big, type: forcedType || null
+          // Tên lửa mang màu đặc trưng của kiểu pháo sắp nổ
+          hue: TYPE_HUE[type] !== undefined && TYPE_HUE[type] >= 0 ? TYPE_HUE[type] : pickHue(),
+          big: !!big, type: type
         });
         shots++;
         playLaunch();
@@ -1168,36 +1255,72 @@
       // flag: 1 = nổ lách tách khi tàn, 2 = nhấp nháy, 3 = chớp sáng, 4 = đuôi tên lửa/quạt, 6 = tách chéo (crossette)
       // hue2 >= 0: hạt đổi sang màu này khi sắp tàn
 
-      // Các kiểu pháo lấy cảm hứng từ ảnh mẫu lễ hội pháo hoa
+      // 11 kiểu pháo — mỗi kiểu một hình dáng, bảng màu, tốc độ rơi và đuôi tia riêng,
+      // nhìn phát nhận ra ngay. Thứ tự này cũng là thứ tự trình diễn mở màn.
       var FIREWORK_TYPES = [
-        ["layers", 12],   // cầu nhiều lớp: tâm trắng hồng, lớp xanh dương, viền vàng rủ
-        ["kamuro", 8],    // liễu vàng khổng lồ rủ dài
-        ["palm", 8],      // cây cọ / lá cọ trắng vàng
-        ["tassel", 7],    // mưa tua rua nhiều màu rơi
-        ["canopy", 7],    // hồng trắng phủ kín trời
-        ["ring", 6],      // vòng tròn kép hai màu
-        ["chrys", 10],    // cúc chồng lớp đổi màu (đỏ/xanh/tím)
-        ["crossette", 6], // tách chéo chữ thập
-        ["heart", 5],
-        ["star", 4],
-        ["peony", 9]      // mẫu đơn rực rỡ / cầu vồng
+        "layers",    // cầu nhiều lớp: 4 vòng đồng tâm vàng/xanh/hồng/trắng, thấy rõ khe giữa các lớp
+        "kamuro",    // liễu vàng khổng lồ: chỉ vàng trắng, tia dài rủ xuống rất lâu
+        "palm",      // cọ xoè: ít tia xanh lá dày cong rủ như lá cọ + thân vàng
+        "tassel",    // mưa tua nhiều màu: chùm tia rơi thẳng đứng như mưa khắp trời
+        "canopy",    // hồng trắng phủ trời: tán dẹt siêu rộng, chỉ hồng/trắng, trôi chậm
+        "ring",      // vòng đôi: đúng 2 vòng mỏng rỗng ruột, xanh ngọc + hồng tím
+        "chrys",     // cúc đổi màu: cả quả đỏ -> xanh dương -> vàng nhấp nháy, đuôi comét dài
+        "crossette", // crossette: ít hạt to bay ra rồi tách thành chữ X
+        "heart",     // tim: viền tim hồng đôi, gần như đứng yên
+        "star",      // sao: viền sao vàng đôi nhấp nháy
+        "peony"      // mẫu đơn cầu vồng: quả cầu đặc chia múi cầu vồng, đuôi ngắn, lách tách
       ];
-      // Pháo hình (mặt cười, mèo, thỏ) không nằm trong vòng quay ngẫu nhiên:
+      var TYPE_NAMES = {
+        layers: "Cầu nhiều lớp", kamuro: "Liễu vàng khổng lồ", palm: "Cọ xoè",
+        tassel: "Mưa tua nhiều màu", canopy: "Hồng trắng phủ trời", ring: "Vòng đôi",
+        chrys: "Cúc đổi màu", crossette: "Crossette tách chéo", heart: "Tim",
+        star: "Sao", peony: "Mẫu đơn cầu vồng",
+        smiley: "Mặt cười", cat: "Mèo", rabbit: "Thỏ"
+      };
+      // Màu đặc trưng (chỉ số trong HUES, -1 = ngẫu nhiên) cho tên lửa, chớp sáng, khói và chấm nhãn
+      var TYPE_HUE = {
+        layers: GOLD, kamuro: GOLD, palm: GREEN, tassel: -1, canopy: PINK,
+        ring: TEAL, chrys: RED, crossette: WHITE, heart: PINK, star: GOLD,
+        peony: -1, smiley: GOLD, cat: ORANGE, rabbit: PINK
+      };
+      var TYPE_DOT = {
+        layers: "#ffd36e", kamuro: "#ffbe3c", palm: "#5ee87a", tassel: "#7ad9ff",
+        canopy: "#ff9ecb", ring: "#3fe0d0", chrys: "#ff5a4e", crossette: "#ffffff",
+        heart: "#ff6fa5", star: "#ffd36e", peony: "#c792ff",
+        smiley: "#ffd36e", cat: "#ffa14e", rabbit: "#ffb7d9"
+      };
+      // Pháo hình (mặt cười, mèo, thỏ) không nằm trong vòng luân phiên:
       // chỉ thỉnh thoảng mới xuất hiện theo lịch bắn tự động / loạt lớn.
       var SHAPE_TYPES = ["smiley", "cat", "rabbit"];
-      function pickType(big) {
-        if (big && Math.random() < 0.4) {
-          var grand = ["layers", "kamuro", "canopy", "palm"];
-          return grand[randInt(0, grand.length - 1)];
+
+      // Luân phiên đều bằng "túi xáo trộn": mỗi vòng đủ 11 kiểu, không kiểu nào lặp liên tiếp
+      var typeBag = [], lastType = null;
+      function refillBag() {
+        typeBag = FIREWORK_TYPES.slice();
+        for (var i = typeBag.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = typeBag[i]; typeBag[i] = typeBag[j]; typeBag[j] = tmp;
         }
-        var total = 0, i;
-        for (i = 0; i < FIREWORK_TYPES.length; i++) total += FIREWORK_TYPES[i][1];
-        var roll = Math.random() * total, acc = 0;
-        for (i = 0; i < FIREWORK_TYPES.length; i++) {
-          acc += FIREWORK_TYPES[i][1];
-          if (roll < acc) return FIREWORK_TYPES[i][0];
+      }
+      function nextType() {
+        if (!typeBag.length) refillBag();
+        var t = typeBag.pop();
+        if (t === lastType && typeBag.length) { // tránh lặp kiểu vừa bắn ở ranh giới hai vòng
+          var t2 = typeBag.pop();
+          typeBag.unshift(t);
+          t = t2;
         }
-        return "peony";
+        lastType = t;
+        return t;
+      }
+      function showTypeLabel(type) {
+        if (!TYPE_NAMES[type]) return;
+        lastTypeName.textContent = TYPE_NAMES[type];
+        lastTypeDot.style.background = TYPE_DOT[type] || "#ffd36e";
+        lastTypeDot.style.color = TYPE_DOT[type] || "#ffd36e";
+        lastTypeEl.classList.remove("pop");
+        void lastTypeEl.offsetWidth; // khởi động lại hiệu ứng nảy
+        lastTypeEl.classList.add("pop");
       }
 
       /* ---- Điểm viền pháo hình (hệ tọa độ -1..1, y hướng xuống; màu -1 = màu chính) ---- */
@@ -1281,157 +1404,140 @@
         playBoom(big);
         var scale = clamp(Math.min(W, H) / 680, 0.62, 1.18) * (big ? 1.38 : 1);
         var room = clamp((MAX_PARTICLES - particles.length) / 420, 0.2, 1);
-        var n = Math.round((big ? rand(108, 142) : rand(60, 90)) * quality * room);
-        var type = forcedType || pickType(big);
-        var hue2 = pickHue();
+        // Sàn số hạt: máy yếu hạ chất lượng nhưng mỗi kiểu vẫn đủ hạt để nhận ra hình dáng
+        var n = Math.max(big ? 48 : 36, Math.round((big ? rand(108, 142) : rand(60, 90)) * quality * room));
+        var type = forcedType || nextType();
+        showTypeLabel(type); // nhãn đổi đúng lúc nổ, khớp với kiểu đang thấy trên trời
+        // Kiểu toả rộng/rủ dài thu nhỏ nhẹ để không tràn khỏi màn hình điện thoại
+        var ts = scale * (type === "kamuro" ? 0.85 : type === "palm" ? 0.88 :
+          type === "canopy" ? 0.9 : type === "star" ? 0.9 : type === "layers" ? 0.94 : 1);
         var i, a, sp;
 
         if (type === "layers") {
-          // Cầu nhiều lớp: viền vàng rủ như liễu, lớp xanh dương, trong hồng đỏ, tâm trắng
-          var outer = Math.round(n * 0.52);
-          for (i = 0; i < outer; i++) {
-            a = (i / outer) * 6.2832 + rand(-0.03, 0.03);
-            sp = 5.1 * scale * rand(0.96, 1.03);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, GOLD,
-              rand(1.6, 2.2), rand(95, 135), 0.042, 0.014, 0, 2.9, ORANGE);
-          }
-          var mid = Math.round(n * 0.34);
-          for (i = 0; i < mid; i++) {
-            a = (i / mid) * 6.2832 + 0.09;
-            sp = 3.55 * scale * rand(0.96, 1.03);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, BLUE,
-              rand(1.6, 2.2), rand(80, 105), 0.03, 0.012, 0, 2.2, TEAL);
-          }
-          var inner = Math.round(n * 0.24);
-          for (i = 0; i < inner; i++) {
-            a = (i / inner) * 6.2832 + 0.2;
-            sp = 2.25 * scale * rand(0.95, 1.04);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, Math.random() < 0.6 ? PINK : RED,
-              rand(1.7, 2.3), rand(70, 95), 0.026, 0.012, 0, 2.0);
-          }
-          var core = Math.round(n * 0.14);
-          for (i = 0; i < core; i++) {
-            a = Math.random() * 6.2832;
-            sp = rand(0.3, 1.15) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, WHITE,
-              rand(1.6, 2.2), rand(55, 85), 0.02, 0.012, 2, 1.8);
-          }
-        } else if (type === "kamuro") {
-          // Liễu vàng khổng lồ: tia dài rủ xuống, vài chùm màu nhỏ bên trong
-          var kn = Math.round(n * 1.15);
-          for (i = 0; i < kn; i++) {
-            a = Math.random() * 6.2832;
-            sp = (1.2 + Math.pow(Math.random(), 0.55) * 4.6) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 0.4,
-              Math.random() < 0.82 ? GOLD : WHITE, rand(1.5, 2.1),
-              rand(150, 215), 0.05, 0.018, 0, 3.1, ORANGE);
-          }
-          for (i = 0; i < 16; i++) {
-            a = Math.random() * 6.2832;
-            sp = rand(1.2, 2.6) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, pickHue(),
-              rand(1.5, 2.0), rand(70, 105), 0.03, 0.012, 2, 2.0);
-          }
-        } else if (type === "palm") {
-          // Cây cọ: ít tia dày vươn ra rồi rủ cong xuống như lá cọ
-          var fronds = randInt(9, 13);
-          var per = Math.max(8, Math.round(13 * quality * room));
-          var baseA = Math.random() * 6.2832;
-          for (var f = 0; f < fronds; f++) {
-            var fa = baseA + (f / fronds) * 6.2832;
-            var fh = f % 3 === 0 ? hue : (f % 2 ? WHITE : GOLD);
-            for (var j = 0; j < per; j++) {
-              sp = (2.0 + (j / per) * 3.4) * scale * rand(0.97, 1.03);
-              var ja = fa + rand(-0.022, 0.022);
-              addParticle(x, y, Math.cos(ja) * sp, Math.sin(ja) * sp, fh,
-                rand(2.0, 2.6), rand(105, 150), 0.072, 0.007, 0, 3.4, GOLD);
+          // Cầu nhiều lớp: đúng 4 vòng mỏng đồng tâm, khe trống rõ giữa các lớp (không lấp đầy)
+          var layerSpec = [
+            [0.52, 4.9, GOLD, 0.04, 2.6, ORANGE],   // viền vàng rủ
+            [0.4, 3.55, BLUE, 0.028, 2.0, TEAL],    // lớp xanh dương
+            [0.3, 2.3, PINK, 0.022, 1.7, RED],      // lớp hồng
+            [0.2, 1.15, WHITE, 0.016, 1.4, GOLD]    // lõi trắng nhỏ
+          ];
+          for (var li2 = 0; li2 < layerSpec.length; li2++) {
+            var ls = layerSpec[li2];
+            var ln = Math.max(10, Math.round(n * ls[0]));
+            for (i = 0; i < ln; i++) {
+              a = (i / ln) * 6.2832 + li2 * 0.11; // tốc độ đồng đều tuyệt đối -> vòng sắc nét
+              sp = ls[1] * ts;
+              addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, ls[2],
+                rand(1.8, 2.4), rand(95, 125), ls[3], 0.015, 0, ls[4], ls[5]);
             }
           }
-          // Thân cọ: tia vàng rơi xuống giữa
-          for (i = 0; i < 12; i++) {
-            addParticle(x + rand(-2, 2), y, rand(-0.25, 0.25), rand(1.0, 3.0),
-              GOLD, rand(1.6, 2.2), rand(55, 85), 0.03, 0.01, 4, 2.6);
+        } else if (type === "kamuro") {
+          // Liễu vàng khổng lồ: CHỈ vàng/trắng, vỏ cầu đồng đều, đuôi cực dài,
+          // sống lâu nhất trong các kiểu và rủ dần xuống như cành liễu
+          var kn = Math.round(n * 1.25);
+          for (i = 0; i < kn; i++) {
+            a = (i / kn) * 6.2832 + rand(-0.02, 0.02);
+            sp = rand(4.5, 5.1) * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 0.55,
+              Math.random() < 0.85 ? GOLD : WHITE, rand(1.5, 2.0),
+              rand(235, 300), 0.05, 0.022, 0, 6.0, ORANGE);
+          }
+        } else if (type === "palm") {
+          // Cọ xoè: chỉ 10 lá cọ XANH LÁ dày vươn ra rồi cong rủ mạnh xuống, ngọn ngả vàng
+          var fronds = 10;
+          var per = Math.max(8, Math.round(n * 0.15));
+          var baseA = -Math.PI / 2 + rand(-0.15, 0.15); // một lá hướng thẳng lên
+          for (var f = 0; f < fronds; f++) {
+            var fa = baseA + (f / fronds) * 6.2832;
+            for (var j = 0; j < per; j++) {
+              var ft2 = j / (per - 1);
+              sp = (1.5 + ft2 * 3.2) * ts;
+              addParticle(x, y, Math.cos(fa) * sp, Math.sin(fa) * sp,
+                ft2 > 0.72 ? GOLD : GREEN,
+                rand(2.7, 3.4), rand(115, 150), 0.082, 0.014, 0, 4.6, GOLD);
+            }
+          }
+          // Thân cọ: cột tia vàng rơi thẳng xuống giữa
+          for (i = 0; i < 16; i++) {
+            addParticle(x + rand(-2, 2), y, rand(-0.18, 0.18), rand(0.8, 3.2),
+              GOLD, rand(2.0, 2.6), rand(60, 90), 0.035, 0.01, 4, 3.2);
           }
         } else if (type === "tassel") {
-          // Mưa tua rua: nhiều chùm nhỏ một màu rơi như tua rua khắp bầu trời
-          var clusters = Math.round((big ? 26 : 19) * quality * room) + 6;
+          // Mưa tua nhiều màu: KHÔNG nổ thành cầu — các chùm một màu rải khắp trời
+          // rồi rơi THẲNG ĐỨNG xuống như mưa tua rua, đuôi dọc dài
+          var clusters = Math.max(14, Math.round(n * 0.34));
           for (var c = 0; c < clusters; c++) {
-            var ca = Math.random() * 6.2832;
-            var cr = Math.pow(Math.random(), 0.6) * 150 * scale;
-            var cx = x + Math.cos(ca) * cr;
-            var cy = y + Math.sin(ca) * cr * 0.78;
+            var cx = x + rand(-1, 1) * 185 * ts;
+            var cy = y + rand(-1, 1) * 95 * ts;
             var ch = pickHue();
             for (var k = 0; k < 5; k++) {
-              addParticle(cx + rand(-3, 3), cy + rand(-3, 3),
-                rand(-0.35, 0.35), rand(0.4, 2.4), ch,
-                rand(1.7, 2.3), rand(85, 125), 0.055, 0.008, 0, 2.7);
+              addParticle(cx + rand(-2.5, 2.5), cy - k * rand(7, 13),
+                rand(-0.06, 0.06), rand(1.5, 2.5), ch,
+                rand(1.9, 2.5), rand(95, 135), 0.02, 0.006, 0, 7.0);
             }
           }
         } else if (type === "canopy") {
-          // Hồng trắng phủ kín trời: cầu dẹt rất rộng
-          var cn = Math.round(n * 1.25);
+          // Hồng trắng phủ trời: tán DẸT siêu rộng (ngang gấp ~3 lần dọc),
+          // chỉ hồng/trắng/tím hồng, rơi rất chậm như chiếc ô phủ kín trời
+          var cn = Math.round(n * 1.35);
           for (i = 0; i < cn; i++) {
             a = Math.random() * 6.2832;
-            sp = (0.8 + Math.pow(Math.random(), 0.5) * 5.2) * scale;
+            sp = (1.2 + Math.pow(Math.random(), 0.5) * 4.4) * ts;
             var chh = Math.random();
-            addParticle(x, y, Math.cos(a) * sp * 1.22, Math.sin(a) * sp * 0.66,
-              chh < 0.45 ? PINK : chh < 0.75 ? WHITE : chh < 0.9 ? MAGENTA : RED,
-              rand(1.6, 2.4), rand(90, 135), 0.03, 0.013,
-              Math.random() < 0.15 ? 2 : 0, 2.3);
+            addParticle(x, y, Math.cos(a) * sp * 1.5, Math.sin(a) * sp * 0.46,
+              chh < 0.5 ? PINK : chh < 0.82 ? WHITE : MAGENTA,
+              rand(1.7, 2.5), rand(115, 160), 0.016, 0.017,
+              Math.random() < 0.2 ? 2 : 0, 1.6);
           }
         } else if (type === "ring") {
-          // Vòng tròn kép hai màu, vòng ngoài đổi màu khi tàn
-          for (i = 0; i < n; i++) {
-            a = (i / n) * 6.2832;
-            sp = 4.6 * scale * rand(0.97, 1.03);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue,
-              rand(1.7, 2.4), rand(62, 84), 0.028, 0.012, 0, 2.1, hue2);
+          // Vòng đôi: đúng 2 vòng mỏng RỖNG RUỘT hoàn toàn, trọng lực thấp nên vòng tròn lâu méo
+          var rn1 = Math.max(28, Math.round(n * 0.85));
+          for (i = 0; i < rn1; i++) {
+            a = (i / rn1) * 6.2832;
+            sp = 4.9 * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, TEAL,
+              rand(2.0, 2.6), rand(78, 98), 0.012, 0.015, 0, 1.1, BLUE);
           }
-          var rn2 = Math.round(n * 0.55);
+          var rn2 = Math.max(20, Math.round(n * 0.6));
           for (i = 0; i < rn2; i++) {
             a = (i / rn2) * 6.2832 + 0.12;
-            sp = 2.7 * scale * rand(0.97, 1.03);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp,
-              Math.random() < 0.5 ? WHITE : GOLD, rand(1.5, 2.1),
-              rand(58, 80), 0.028, 0.012, 2, 1.9);
+            sp = 2.85 * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, MAGENTA,
+              rand(1.9, 2.5), rand(78, 98), 0.012, 0.015, 0, 1.1, PINK);
           }
         } else if (type === "chrys") {
-          // Cúc chồng lớp đổi màu: ngoài một màu, trong màu khác, tâm trắng nhấp nháy
-          var chn = Math.round(n * 0.65);
+          // Cúc đổi màu: vỏ cầu đặc đuôi comét dài, CẢ QUẢ đổi màu cùng lúc
+          // đỏ -> xanh dương -> vàng nhấp nháy (flag 7), không kiểu nào khác có hiệu ứng này
+          var chn = Math.round(n * 0.75);
           for (i = 0; i < chn; i++) {
-            a = (i / chn) * 6.2832 + rand(-0.04, 0.04);
-            sp = 4.7 * scale * rand(0.94, 1.04);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue,
-              rand(1.6, 2.3), rand(85, 115), 0.032, 0.012, 0, 3.0, GOLD);
+            a = (i / chn) * 6.2832 + rand(-0.03, 0.03);
+            sp = rand(4.4, 4.9) * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, RED,
+              rand(1.8, 2.4), rand(105, 130), 0.03, 0.013, 7, 5.0);
           }
-          var chn2 = Math.round(n * 0.4);
+          var chn2 = Math.round(n * 0.45);
           for (i = 0; i < chn2; i++) {
             a = Math.random() * 6.2832;
-            sp = (1.4 + Math.random() * 1.6) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue2,
-              rand(1.6, 2.2), rand(75, 100), 0.03, 0.012, 0, 2.4, WHITE);
-          }
-          for (i = 0; i < 12; i++) {
-            a = Math.random() * 6.2832;
-            sp = rand(0.2, 0.8) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, WHITE,
-              rand(1.6, 2.1), rand(60, 90), 0.02, 0.012, 2, 1.8);
+            sp = rand(2.2, 3.1) * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, RED,
+              rand(1.7, 2.3), rand(105, 130), 0.03, 0.013, 7, 4.2);
           }
         } else if (type === "crossette") {
-          // Tách chéo: hạt bay ra rồi tách thành chữ thập
-          var xn = Math.round(n * 0.5);
+          // Crossette tách chéo: chỉ ~26 hạt VÀNG to như comét bay ra,
+          // rồi mỗi hạt tách thành chữ X trắng (flag 6) — thưa và to, khác hẳn các quả cầu đặc
+          var xn = Math.max(18, Math.round(n * 0.34));
           for (i = 0; i < xn; i++) {
-            a = (i / xn) * 6.2832 + rand(-0.05, 0.05);
-            sp = 4.0 * scale * rand(0.95, 1.05);
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue,
-              rand(2.1, 2.6), rand(36, 46), 0.03, 0.01, 6, 2.2, WHITE);
+            a = (i / xn) * 6.2832 + rand(-0.04, 0.04);
+            sp = rand(3.7, 4.3) * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, GOLD,
+              rand(3.0, 3.6), rand(34, 44), 0.026, 0.01, 6, 2.8, WHITE);
           }
-          var xn2 = Math.round(n * 0.3);
-          for (i = 0; i < xn2; i++) {
+          // Tâm trắng nhỏ giữ nhịp trong lúc chờ tách
+          for (i = 0; i < 10; i++) {
             a = Math.random() * 6.2832;
-            sp = rand(0.6, 1.9) * scale;
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, hue2,
-              rand(1.6, 2.2), rand(60, 90), 0.03, 0.012, 2, 2.0);
+            sp = rand(0.4, 1.1) * ts;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, WHITE,
+              rand(1.6, 2.1), rand(55, 80), 0.02, 0.012, 2, 1.6);
           }
         } else if (SHAPE_TYPES.indexOf(type) >= 0) {
           // Mặt cười / động vật: vận tốc tỉ lệ với điểm viền, trọng lực thấp để hình rõ nét và lâu tàn
@@ -1451,39 +1557,51 @@
           }
           playCrackle(rand(0.5, 0.9), big ? 12 : 8, 0.04);
         } else if (type === "heart") {
-          var hn = Math.round(n * 0.9);
-          for (i = 0; i < hn; i++) {
-            a = (i / hn) * 6.2832;
-            var hx = 16 * Math.pow(Math.sin(a), 3);
-            var hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
-            sp = 0.30 * scale * rand(0.96, 1.04);
-            addParticle(x, y, hx * sp, -hy * sp, Math.random() < 0.75 ? PINK : RED,
-              rand(1.7, 2.4), rand(70, 95), 0.02, 0.011, 0, 2.0);
+          // Tim: viền tim HỒNG đôi (ngoài hồng, trong đỏ nhỏ hơn), đuôi ngắn,
+          // trọng lực rất thấp nên hình tim đứng rõ và lâu tàn
+          var heartSpec = [[0.8, 0.315, PINK], [0.55, 0.2, RED]];
+          for (var hi2 = 0; hi2 < heartSpec.length; hi2++) {
+            var hs = heartSpec[hi2];
+            var hn = Math.max(24, Math.round(n * hs[0]));
+            for (i = 0; i < hn; i++) {
+              a = (i / hn) * 6.2832;
+              var hx = 16 * Math.pow(Math.sin(a), 3);
+              var hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+              sp = hs[1] * ts;
+              addParticle(x, y, hx * sp, -hy * sp, hs[2],
+                rand(2.0, 2.6), rand(95, 125), 0.008, 0.015, 0, 0.8);
+            }
           }
         } else if (type === "star") {
-          var sn = Math.round(n * 0.95);
-          for (i = 0; i < sn; i++) {
-            var t = (i / sn) * 10;
-            var seg = Math.floor(t), ft = t - seg;
-            var a1 = -Math.PI / 2 + seg * (Math.PI / 5);
-            var a2 = -Math.PI / 2 + (seg + 1) * (Math.PI / 5);
-            var r1 = seg % 2 === 0 ? 5.0 : 2.1;
-            var r2 = (seg + 1) % 2 === 0 ? 5.0 : 2.1;
-            var px = (Math.cos(a1) * r1) * (1 - ft) + (Math.cos(a2) * r2) * ft;
-            var py = (Math.sin(a1) * r1) * (1 - ft) + (Math.sin(a2) * r2) * ft;
-            addParticle(x, y, px * scale, py * scale, Math.random() < 0.8 ? GOLD : hue,
-              rand(1.6, 2.3), rand(66, 90), 0.024, 0.011, 2, 2.0);
+          // Sao: viền sao VÀNG đôi nhấp nháy (flag 2), đuôi ngắn, đứng rõ hình
+          var starSpec = [[0.85, 4.6, GOLD], [0.55, 2.7, WHITE]];
+          for (var si2 = 0; si2 < starSpec.length; si2++) {
+            var ss = starSpec[si2];
+            var sn = Math.max(30, Math.round(n * ss[0]));
+            for (i = 0; i < sn; i++) {
+              var t = (i / sn) * 10;
+              var seg = Math.floor(t), ft = t - seg;
+              var a1 = -Math.PI / 2 + seg * (Math.PI / 5);
+              var a2 = -Math.PI / 2 + (seg + 1) * (Math.PI / 5);
+              var r1 = (seg % 2 === 0 ? 1 : 0.42) * ss[1];
+              var r2 = ((seg + 1) % 2 === 0 ? 1 : 0.42) * ss[1];
+              var px = (Math.cos(a1) * r1) * (1 - ft) + (Math.cos(a2) * r2) * ft;
+              var py = (Math.sin(a1) * r1) * (1 - ft) + (Math.sin(a2) * r2) * ft;
+              addParticle(x, y, px * ts, py * ts, ss[2],
+                rand(1.9, 2.5), rand(90, 120), 0.009, 0.015, 2, 0.9);
+            }
           }
         } else {
-          // Mẫu đơn: một màu / hai màu / cầu vồng, kèm lách tách
-          var rainbow = Math.random() < 0.42;
-          for (i = 0; i < n; i++) {
+          // Mẫu đơn cầu vồng: quả cầu ĐẶC chia thành múi màu cầu vồng theo góc,
+          // đuôi ngắn nhất, rơi nhanh và lách tách khi tàn (flag 1)
+          var pn = Math.round(n * 1.15);
+          for (i = 0; i < pn; i++) {
             a = Math.random() * 6.2832;
-            sp = (0.7 + Math.pow(Math.random(), 0.5) * 4.7) * scale;
-            var ph = rainbow ? pickHue() : (Math.random() < 0.12 ? WHITE : (i % 3 === 0 ? hue2 : hue));
-            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, ph,
-              rand(1.6, 2.6), rand(55, 95), 0.034, 0.013,
-              Math.random() < 0.24 ? 1 : 0, 2.1, Math.random() < 0.3 ? GOLD : -1);
+            sp = (0.6 + Math.pow(Math.random(), 0.5) * 4.6) * ts;
+            var sector = Math.floor(((a / 6.2832) % 1) * HUES.length) % HUES.length;
+            addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, sector,
+              rand(1.8, 2.7), rand(55, 90), 0.04, 0.014,
+              Math.random() < 0.35 ? 1 : 0, 1.0, GOLD);
           }
         }
 
@@ -1536,6 +1654,32 @@
         }
       }
 
+      // Trình diễn mở màn: lần lượt từng kiểu trong 11 kiểu, mỗi kiểu một quả lớn,
+      // rải đều ~1,6 giây/quả để không dồn việc vào giây đầu (chống lag) và kịp nhìn rõ từng kiểu.
+      var showcaseUntil = 0;
+      function startShowcase() {
+        var now = performance.now();
+        showcaseUntil = now + 550 + FIREWORK_TYPES.length * 1600;
+        var spots = [0.5, 0.32, 0.68, 0.5, 0.5, 0.5, 0.38, 0.62, 0.5, 0.5, 0.5];
+        var heights = [0.3, 0.26, 0.32, 0.3, 0.34, 0.3, 0.3, 0.3, 0.32, 0.32, 0.3];
+        for (var i = 0; i < FIREWORK_TYPES.length; i++) {
+          schedule.push({
+            at: now + 550 + i * 1600,
+            x: W * spots[i], y: H * heights[i],
+            big: true, kind: "shell", type: FIREWORK_TYPES[i], showcase: true
+          });
+        }
+        // Pháo tự bắn chỉ vào sau khi trình diễn xong, tránh chồng kiểu gây rối mắt
+        nextAmbient = now + 550 + FIREWORK_TYPES.length * 1600 + 900;
+      }
+      function cancelShowcase() {
+        showcaseUntil = 0;
+        for (var i = schedule.length - 1; i >= 0; i--) {
+          if (schedule[i].showcase) schedule.splice(i, 1);
+        }
+        if (nextAmbient > performance.now() + 2400) nextAmbient = performance.now() + 1600;
+      }
+
       function barrage(count, spreadMs) {
         var now = performance.now();
         for (var i = 0; i < count; i++) {
@@ -1567,19 +1711,25 @@
 
       function celebrate() {
         celebrated = true;
-        celebrateUntil = performance.now() + 26000;
+        // Nếu đang trình diễn mở màn từng kiểu thì loạt mừng năm mới chờ trình diễn xong,
+        // để mỗi kiểu được nhìn rõ riêng, không chồng pháo gây rối.
+        var wait = Math.max(0, showcaseUntil - performance.now());
+        celebrateUntil = performance.now() + wait + 26000;
         countLabel.textContent = "CHÚC MỪNG NĂM MỚI 2027";
         if (audioOn && !musicOn) startMusic();
-        banner.classList.remove("hide");
-        banner.classList.add("show");
-        setTimeout(function () { banner.classList.add("hide"); }, 11000);
-        barrage(20, 2800);
-        var waves = 0;
-        var iv = setInterval(function () {
-          waves++;
-          if (waves > 7 || performance.now() > celebrateUntil) { clearInterval(iv); return; }
-          barrage(12, 2200);
-        }, 3200);
+        setTimeout(function () {
+          // Banner hiện cùng loạt pháo mừng, không che màn trình diễn từng kiểu
+          banner.classList.remove("hide");
+          banner.classList.add("show");
+          setTimeout(function () { banner.classList.add("hide"); }, 11000);
+          barrage(20, 2800);
+          var waves = 0;
+          var iv = setInterval(function () {
+            waves++;
+            if (waves > 7 || performance.now() > celebrateUntil) { clearInterval(iv); return; }
+            barrage(12, 2200);
+          }, 3200);
+        }, wait);
       }
 
       /* ================= Vòng lặp chính ================= */
@@ -1650,10 +1800,12 @@
         }
 
         /* --- Vẽ --- */
-        // Mờ dần khung trước để tạo đuôi sáng (xóa dần, giữ nguyên nền)
+        // Mờ dần khung trước để tạo đuôi sáng (xóa dần, giữ nguyên nền).
+        // Xóa nhanh hơn trước để các kiểu pháo không nhoè thành một quả cầu giống nhau;
+        // đuôi dài của liễu/cọ/cúc/mưa tua do chính vệt tia của hạt tạo nên.
         ctx.globalCompositeOperation = "destination-out";
         ctx.globalAlpha = 1;
-        ctx.fillStyle = "rgba(0,0,0," + (1 - Math.pow(0.80, dt)).toFixed(3) + ")";
+        ctx.fillStyle = "rgba(0,0,0," + (1 - Math.pow(0.68, dt)).toFixed(3) + ")";
         ctx.fillRect(0, 0, W, H);
         ctx.globalCompositeOperation = "lighter";
         ctx.lineCap = "round";
@@ -1818,11 +1970,12 @@
               if (Math.random() < 0.3) playTick();
             }
             if (p.flag === 6 && particles.length < MAX_PARTICLES - 10) {
+              // Tách thành chữ X trắng to rõ (4 tia chéo 45°)
               for (var q = 0; q < 4; q++) {
-                var qa = Math.PI / 4 + q * (Math.PI / 2) + rand(-0.12, 0.12);
-                var qs = rand(1.3, 1.8);
+                var qa = Math.PI / 4 + q * (Math.PI / 2);
+                var qs = rand(2.1, 2.5);
                 addParticle(p.x, p.y, Math.cos(qa) * qs, Math.sin(qa) * qs,
-                  p.hue, 1.5, rand(24, 36), 0.03, 0.012, 0, 1.9, WHITE);
+                  WHITE, rand(2.0, 2.4), rand(36, 50), 0.026, 0.012, 0, 2.6, GOLD);
               }
               if (Math.random() < 0.2) playTick();
             }
@@ -1849,6 +2002,12 @@
             continue;
           }
           var hueNow = p.hue2 >= 0 && p.life < 0.45 ? p.hue2 : p.hue;
+          // Cúc đổi màu (flag 7): cả quả đỏ -> xanh dương -> vàng nhấp nháy cùng lúc
+          if (p.flag === 7) {
+            hueNow = p.life > 0.66 ? RED : p.life > 0.36 ? BLUE :
+              (Math.sin(now * 0.05 + p.seed) > 0 ? GOLD : WHITE);
+            alpha *= 0.88 + 0.12 * Math.sin(now * 0.11 + p.seed * 13.7);
+          }
           // Than lửa nguội dần: cuối đời ngả cam rồi đỏ sẫm như pháo thật
           if (p.flag === 0 && p.life < 0.3) hueNow = p.life < 0.15 ? RED : ORANGE;
           // Vệt sáng theo hướng bay, đuôi thuôn nhỏ dần
@@ -1949,12 +2108,27 @@
 
       function fireAt(x, y) {
         lastInteract = performance.now();
+        cancelShowcase(); // người dùng đã cầm lái thì dừng trình diễn mở màn
         if (audioOn) ensureAudio();
         launch(x, y, Math.random() < 0.14);
       }
 
+      // Chọn kiểu pháo: bắn ngay một quả kiểu đó cho thấy rõ, sau đó chạm/tự bắn đều theo kiểu đã chọn.
+      // Chọn lại "Ngẫu nhiên" thì quay về luân phiên đều 11 kiểu không lặp liên tiếp.
+      typeSelect.addEventListener("change", function () {
+        selectedType = typeSelect.value;
+        lastInteract = performance.now();
+        cancelShowcase();
+        if (audioOn) ensureAudio();
+        if (selectedType !== "random") {
+          launch(W * 0.5, H * 0.3, true, selectedType);
+        } else {
+          launch(W * 0.5, H * 0.3, true);
+        }
+      });
+
       window.addEventListener("pointerdown", function (e) {
-        if (e.target.closest && e.target.closest("button")) return;
+        if (e.target.closest && e.target.closest("button, select, label, #typeBox")) return;
         pointerDown = true;
         lastDragAt = performance.now();
         lastDragX = e.clientX; lastDragY = e.clientY;
@@ -1978,17 +2152,20 @@
       barrageBtn.addEventListener("pointerdown", function (e) {
         e.stopPropagation();
         lastInteract = performance.now();
+        cancelShowcase();
         if (audioOn) ensureAudio();
         barrage(16, 2100);
       });
       barrageBtn.addEventListener("click", function (e) {
         if (e.detail === 0) { // kích hoạt bằng bàn phím
           lastInteract = performance.now();
+          cancelShowcase();
           barrage(16, 2100);
         }
       });
 
       window.addEventListener("keydown", function (e) {
+        if (e.target && e.target.tagName === "SELECT") return; // đang chọn kiểu pháo bằng bàn phím
         if (e.code === "Space") {
           e.preventDefault();
           lastInteract = performance.now();
@@ -2004,6 +2181,14 @@
 
       /* ================= Khởi động ================= */
       resize();
+      // Mở màn trình diễn lần lượt đủ 11 kiểu pháo (rải thưa chống lag lúc vào);
+      // chạm màn hình, chọn kiểu hoặc bấm loạt lớn sẽ dừng trình diễn ngay.
+      // Đặt lịch trước tickCountdown để loạt mừng năm mới (nếu đã qua giao thừa) chờ trình diễn xong.
+      if (reducedMotion) {
+        setTimeout(function () { launch(W * 0.5, H * 0.3, true, "layers"); }, 600);
+      } else {
+        startShowcase();
+      }
       tickCountdown();
       requestAnimationFrame(frame);
       // Mặc định bật nhạc + âm thanh: dựng audio lúc máy rảnh để giây đầu không giật,
@@ -2014,11 +2199,6 @@
       } else {
         setTimeout(function () { buildPuffsIdle(); unlockAudio(); }, 900);
       }
-      // Pháo chào mở màn rải thưa dần, tránh dồn việc vào giây đầu
-      setTimeout(function () { launch(W * 0.3, H * 0.3, false); }, 450);
-      setTimeout(function () { launch(W * 0.62, H * 0.28, true, "layers"); }, 1200);
-      setTimeout(function () { launch(W * 0.38, H * 0.36, true, "kamuro"); }, 2050);
-      setTimeout(function () { groundFan(0.95); }, 2750);
     </script>
   </body>
 </html>
